@@ -1,0 +1,22 @@
+{
+  "name": "derinchat",
+  "private": true,
+  "version": "0.2.0",
+  "description": "DerinChat — AI'ın todo çıkardığı takım sohbeti (web, mobil, AI köprüsü)",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/web",
+    "services/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w apps/web",
+    "build": "npm run build -w apps/web",
+    "bridge": "npm run start -w services/bridge --",
+    "test": "npm run test -w packages/core && npm run test -w services/bridge",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

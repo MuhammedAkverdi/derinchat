@@ -1,0 +1,20 @@
+{
+  "name": "@derinchat/bridge",
+  "version": "0.2.0",
+  "private": true,
+  "description": "DerinAI köprüsü: AI işlerini alır, bağlı hesapla cevaplar, sonucu Supabase'e yazar",
+  "type": "module",
+  "bin": {
+    "derinchat-bridge": "src/main.ts"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "test": "node --test src/*.test.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
+    "@derinchat/core": "*",
+    "@supabase/supabase-js": "^2.120.0"
+  }
+}
