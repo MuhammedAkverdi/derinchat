@@ -27,7 +27,20 @@ export async function runProvider(acc: ResolvedAccount, pack: PromptPack, flat: 
 
 // ---------- ChatGPT hesabı: resmi Codex CLI (codex login ile ChatGPT'ye girişli olmalı)
 const codexDir = path.join(os.tmpdir(), 'derinchat-codex');
-const codexBin = process.platform === 'win32' ? 'codex.cmd' : 'codex';
+
+/** Codex'i kabuk (shell) olmadan çalıştırmak için: Windows'ta npm kabuğu yerine doğrudan node + codex.js */
+function codexCommand(): { cmd: string; pre: string[] } {
+  if (process.env.DERINCHAT_CODEX_JS) return { cmd: process.execPath, pre: [process.env.DERINCHAT_CODEX_JS] };
+  if (process.platform === 'win32') {
+    for (const dir of (process.env.PATH ?? '').split(path.delimiter)) {
+      const js = path.join(dir, 'node_modules', '@openai', 'codex', 'bin', 'codex.js');
+      if (dir && fs.existsSync(js)) return { cmd: process.execPath, pre: [js] };
+    }
+  }
+  return { cmd: 'codex', pre: [] };
+}
+const codex = codexCommand();
+const SAFE_MODEL = /^[\w.:/-]{1,100}$/;
 
 function runCodex(acc: ResolvedAccount, prompt: string, json: boolean): Promise<string> {
   fs.mkdirSync(codexDir, { recursive: true });
@@ -38,10 +51,13 @@ function runCodex(acc: ResolvedAccount, prompt: string, json: boolean): Promise<
   const args = ['exec', '--skip-git-repo-check', '--ephemeral', '--ignore-user-config', '--ignore-rules',
     '--sandbox', 'read-only', '--color', 'never', '-C', codexDir, '-o', outFile];
   if (json) args.push('--output-schema', schemaFile);
-  if (acc.model) args.push('-m', acc.model);
+  if (acc.model) {
+    if (!SAFE_MODEL.test(acc.model)) return Promise.reject(new Error(`Geçersiz model adı: ${acc.model}`));
+    args.push('-m', acc.model);
+  }
   args.push('-');
   return new Promise((resolve, reject) => {
-    const child = spawn(codexBin, args, { cwd: codexDir, shell: process.platform === 'win32', windowsHide: true });
+    const child = spawn(codex.cmd, [...codex.pre, ...args], { cwd: codexDir, windowsHide: true });
     let err = '';
     const timer = setTimeout(() => { child.kill(); reject(new Error('Codex 150 saniyede cevap vermedi')); }, 150_000);
     child.stderr.on('data', d => { err += d; if (err.length > 20_000) err = err.slice(-10_000); });
@@ -63,7 +79,7 @@ function runCodex(acc: ResolvedAccount, prompt: string, json: boolean): Promise<
 
 export function codexStatus(): Promise<{ ok: boolean; detail: string }> {
   return new Promise(resolve => {
-    const child = spawn(codexBin, ['login', 'status'], { shell: process.platform === 'win32', windowsHide: true });
+    const child = spawn(codex.cmd, [...codex.pre, 'login', 'status'], { windowsHide: true });
     let out = '';
     child.stdout.on('data', d => (out += d)); child.stderr.on('data', d => (out += d));
     child.on('error', () => resolve({ ok: false, detail: 'Codex CLI kurulu değil (npm i -g @openai/codex)' }));
