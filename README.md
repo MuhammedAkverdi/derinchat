@@ -19,7 +19,7 @@ Takımın sohbeti ve DerinAI ile otomatik todo listesi.
 
 ```
 apps/web          React + Vite + Tailwind web uygulaması
-apps/mobile       (Faz 3) Expo ile iOS ve Android
+apps/mobile       Expo (SDK 58) ile iOS ve Android: apps/mobile içinde `npx expo start`
 packages/core     Ortak kod: AI talimatları, cevap ayrıştırma, şifreleme, hesap türleri
 services/bridge   DerinAI köprüsü: AI işlerini alır, bağlı hesapla cevaplar
 supabase/         Veritabanı şeması (tablolar, RLS, RPC'ler)

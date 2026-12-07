@@ -53,7 +53,8 @@ Not: Bu kaynakların bir kısmı ikincil (blog); karar vermeden önce sağlayıc
 - [x] Monorepo: `apps/web`, `packages/core`, `services/bridge`, `supabase/`
 - [x] Veritabanı şeması + RLS + AI iş kuyruğu + hafıza fonksiyonları
 
-### Faz 1 — Profesyonel web (MVP)
+### Faz 1 — Profesyonel web (MVP) — büyük kısmı bitti (2026-12-08)
+Yapılanlar: aşağıdakilerin hepsi, Google ile giriş ve klavye kısayolları hariç.
 - Giriş: e-posta + şifre, şifre sıfırlama; sonra Google ile giriş
 - Takım: kur, davet bağlantısı/kodu, roller (kaptan, üye), üye çıkarma, kaptanlığı devretme
 - **DerinAI sohbeti**: birden çok sohbet (sol listede), yeniden adlandırma, silme, "yazıyor" göstergesi,
@@ -65,14 +66,16 @@ Not: Bu kaynakların bir kısmı ikincil (blog); karar vermeden önce sağlayıc
 - Ayarlar: profil, takım, AI hesapları, köprü durumu, hafıza (görüntüle / unut)
 - Açık ve koyu tema, klavye kısayolları, telefon tarayıcısında düzgün görünüm, boş/yükleniyor/hata durumları
 
-### Faz 2 — AI köprüsü ve hafıza
+### Faz 2 — AI köprüsü ve hafıza — çalışıyor (2026-12-08)
+Yapılanlar: köprü, ChatGPT (Codex) gerçek hesapla denendi; OpenRouter, Claude, OpenAI, Gemini, Ollama yazıldı ama gerçek hesapla denenmedi. pgvector sonraya kaldı.
 - Köprü: jetonla bağlanma, sağlık/çevrimiçi göstergesi, iş kuyruğu, yeniden deneme
 - Sağlayıcılar: ChatGPT (Codex CLI), OpenRouter OAuth, Claude/OpenAI/Gemini anahtarı, Ollama
 - Ana AI seçimi ve yedek AI (ana çalışmazsa)
 - Hafıza: Postgres tam metin arama (Türkçe), kayan sohbet özeti, notlar silinmez yerine geçer,
   Obsidian kasası dışa aktarımı; sonra pgvector ile anlam araması
 
-### Faz 3 — Mobil (iOS + Android, Expo)
+### Faz 3 — Mobil (iOS + Android, Expo) — ilk sürüm hazır (2026-12-08)
+Yapılanlar: giriş/kayıt, takım kur/katıl, DerinAI sohbetleri, takım sohbeti, todo, ayarlar (web önizlemesinde denendi). Kalanlar: bildirimler, ikon/açılış ekranı, gerçek cihazda deneme, EAS build.
 - Aynı Supabase, aynı `packages/core`
 - Sekmeler: DerinAI, Takım, Todo, Ayarlar
 - Anlık bildirimler (Expo Push): @derinai cevabı, sana atanan todo, etiketlenme
