@@ -1,0 +1,11 @@
+node_modules/
+.next/
+dist/
+.expo/
+data/
+*.local
+.env
+.env.*
+!.env.example
+.turbo/
+*.log

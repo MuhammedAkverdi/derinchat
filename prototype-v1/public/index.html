@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DerinChat</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<!-- Giriş / kayıt -->
+<section id="auth" class="center" hidden>
+  <form id="authForm" class="card narrow">
+    <h1 class="brand">Derin<span>Chat</span></h1>
+    <p class="muted" id="authHint">Hesabına giriş yap.</p>
+    <label id="nameRow" hidden>Ad <input id="aName" autocomplete="name" maxlength="60"></label>
+    <label>E-posta <input id="aEmail" type="email" autocomplete="email" required></label>
+    <label>Şifre <input id="aPass" type="password" autocomplete="current-password" minlength="6" required></label>
+    <p class="err" id="authErr"></p>
+    <button class="primary" id="authBtn">Giriş yap</button>
+    <button type="button" class="link" id="authSwitch">Hesabın yok mu? Kayıt ol</button>
+  </form>
+</section>
+
+<!-- Takım kur / katıl -->
+<section id="onboard" class="center" hidden>
+  <div class="card narrow">
+    <h2>Takımına katıl</h2>
+    <form id="joinForm" class="row">
+      <input id="joinCode" placeholder="Davet kodu" maxlength="12" required>
+      <button class="primary">Katıl</button>
+    </form>
+    <p class="muted or">ya da yeni bir takım kur, kaptanı sen ol</p>
+    <form id="teamForm" class="row">
+      <input id="teamName" placeholder="Takım adı (ör. DerinMavi)" maxlength="60" required>
+      <button>Kur</button>
+    </form>
+    <p class="err" id="onbErr"></p>
+    <button type="button" class="link" data-logout>Çıkış yap</button>
+  </div>
+</section>
+
+<!-- Uygulama -->
+<div id="app" hidden>
+  <header class="top">
+    <span class="brand small">Derin<span>Chat</span></span>
+    <nav class="tabs" role="tablist">
+      <button data-view="ai" class="on">DerinAI</button>
+      <button data-view="team">Takım sohbeti</button>
+      <button data-view="todos" class="only-narrow">Todo</button>
+      <button data-view="settings">Ayarlar</button>
+    </nav>
+    <span class="who" id="who"></span>
+  </header>
+
+  <main class="layout">
+    <section class="pane chat" id="view-ai">
+      <div class="msgs" id="aiMsgs"></div>
+      <form class="composer" id="aiForm">
+        <textarea id="aiInput" rows="1" placeholder="DerinAI'a yaz… (işlerini söyle, todo'ya ben eklerim)"></textarea>
+        <button class="primary">Gönder</button>
+      </form>
+    </section>
+
+    <section class="pane chat" id="view-team" hidden>
+      <div class="msgs" id="teamMsgs"></div>
+      <div class="typing" id="aiTyping" hidden>DerinAI yazıyor…</div>
+      <form class="composer" id="teamForm2">
+        <textarea id="teamInput" rows="1" placeholder="Takıma yaz… AI'ı çağırmak için @derinai"></textarea>
+        <button class="primary">Gönder</button>
+      </form>
+    </section>
+
+    <section class="pane settings" id="view-settings" hidden>
+      <div class="card">
+        <h2>Takım</h2>
+        <p id="teamInfo"></p>
+        <ul class="members" id="members"></ul>
+      </div>
+      <div class="card" id="provCard">
+        <h2>AI sağlayıcıları</h2>
+        <p class="muted">Hesap ekle, birini <b>ana AI</b> yap. Hafıza DerinChat'te durduğu için ana AI'ı istediğin an değiştirebilirsin.</p>
+        <ul class="provs" id="provs"></ul>
+        <form id="provForm" class="grid">
+          <label>Sağlayıcı <select id="pPreset"></select></label>
+          <label>Görünen ad <input id="pLabel" maxlength="60"></label>
+          <label>Model <input id="pModel" maxlength="100"></label>
+          <label id="pUrlRow">Adres (base URL) <input id="pUrl" maxlength="300"></label>
+          <label class="wide">API anahtarı <input id="pKey" type="password" autocomplete="off" placeholder="Sunucuda şifreli saklanır, bir daha gösterilmez"></label>
+          <p class="err wide" id="provErr"></p>
+          <button class="primary wide">Hesabı ekle</button>
+        </form>
+      </div>
+      <div class="card">
+        <h2>Hafıza</h2>
+        <p class="muted">DerinAI'ın uzun süreli notları. Sunucuda <code>data/vault</code> klasörüne Obsidian kasası olarak da yazılır.</p>
+        <ul class="notes" id="notes"></ul>
+      </div>
+      <button class="link" data-logout>Çıkış yap</button>
+    </section>
+
+    <aside class="pane todos" id="view-todos">
+      <h2>Todo <span class="count" id="todoCount"></span></h2>
+      <form id="todoForm" class="row">
+        <input id="todoInput" placeholder="Elle ekle…" maxlength="200">
+        <button>Ekle</button>
+      </form>
+      <ul class="todo-list" id="todoList"></ul>
+      <details class="done-box"><summary id="doneSum">Bitenler</summary><ul class="todo-list" id="doneList"></ul></details>
+    </aside>
+  </main>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>
