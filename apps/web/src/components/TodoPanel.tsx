@@ -1,0 +1,38 @@
+// Sağ panel: her sayfadan açılıp kapanabilen kısa todo listesi
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { CheckSquare, X } from 'lucide-react';
+import { useApp } from '../state/app';
+import { cx } from '../lib/format';
+import { IconButton } from './ui';
+import { AddTodo, TodoItem } from './TodoItem';
+
+export function TodoPanel({ onClose }: { onClose: () => void }) {
+  const { todos, authors, session } = useApp();
+  const [scope, setScope] = useState<'all' | 'mine'>('all');
+  const uid = session?.user.id;
+  const open = todos.filter(t => !t.done && (scope === 'all' || authors[t.id] === uid || t.assignee_id === uid));
+  return (
+    <>
+      <div className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-4">
+        <CheckSquare className="size-4 text-brand" />
+        <h2 className="flex-1 text-[15px] font-semibold">Açık todo'lar <span className="font-normal text-muted">{open.length}</span></h2>
+        <IconButton label="Paneli kapat" onClick={onClose}><X className="size-4" /></IconButton>
+      </div>
+      <div className="flex gap-1 px-4 pt-3">
+        {(['all', 'mine'] as const).map(s => (
+          <button key={s} onClick={() => setScope(s)}
+            className={cx('rounded-lg px-2.5 py-1 text-[13px] font-medium', scope === s ? 'bg-brand-soft text-brand' : 'text-muted hover:bg-surface-2')}>
+            {s === 'all' ? 'Herkes' : 'Benimkiler'}
+          </button>
+        ))}
+      </div>
+      <div className="scroll-thin flex-1 overflow-y-auto px-4 py-3">
+        <AddTodo />
+        <ul className="mt-3 space-y-2">{open.map(t => <TodoItem key={t.id} todo={t} compact />)}</ul>
+        {!open.length && <p className="mt-8 text-center text-sm text-muted">Açık todo yok.</p>}
+      </div>
+      <Link to="/todo" className="border-t border-line px-4 py-3 text-center text-[13px] font-medium text-brand hover:bg-surface-2">Tüm todo'ları aç</Link>
+    </>
+  );
+}

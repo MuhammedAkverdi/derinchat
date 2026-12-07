@@ -1,0 +1,64 @@
+import { useState, type FormEvent } from 'react';
+import { Navigate, useNavigate } from 'react-router-dom';
+import { Users, Plus, LogOut } from 'lucide-react';
+import { supabase, errText } from '../lib/supabase';
+import { useApp } from '../state/app';
+import { Button, Field, Input } from '../components/ui';
+import { BrandPanel, Logo } from '../components/Brand';
+
+export function Onboarding() {
+  const { team, me, reloadTeam } = useApp();
+  const nav = useNavigate();
+  const [code, setCode] = useState('');
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState<'join' | 'create' | null>(null);
+  const [err, setErr] = useState('');
+  if (team) return <Navigate to="/ai" replace />;
+
+  async function join(e: FormEvent) {
+    e.preventDefault(); setErr(''); setBusy('join');
+    const { error } = await supabase.rpc('join_team', { code });
+    setBusy(null);
+    if (error) return setErr(errText(error));
+    await reloadTeam(); nav('/kanal/genel');
+  }
+  async function create(e: FormEvent) {
+    e.preventDefault(); setErr(''); setBusy('create');
+    const { error } = await supabase.rpc('create_team', { team_name: name });
+    setBusy(null);
+    if (error) return setErr(errText(error));
+    await reloadTeam(); nav('/ayarlar/takim?yeni=1');
+  }
+
+  return (
+    <div className="grid min-h-full lg:grid-cols-[1.05fr_1fr]">
+      <BrandPanel />
+      <main className="flex items-center justify-center px-5 py-10">
+        <div className="w-full max-w-[400px]">
+          <div className="mb-8 lg:hidden"><Logo /></div>
+          <h1 className="text-[26px] font-bold tracking-tight">Merhaba{me?.display_name ? ` ${me.display_name}` : ''}</h1>
+          <p className="mt-1 text-sm text-muted">Bir takıma katıl ya da yeni bir takım kur.</p>
+
+          <form onSubmit={join} className="mt-7 rounded-xl border border-line bg-surface p-5">
+            <div className="mb-3 flex items-center gap-2 font-semibold"><Users className="size-4 text-brand" />Davet koduyla katıl</div>
+            <div className="flex gap-2">
+              <Input value={code} onChange={e => setCode(e.target.value.toUpperCase())} placeholder="Ör. 7F3A9C2B" maxLength={12} required className="font-mono tracking-wider" />
+              <Button type="submit" loading={busy === 'join'}>Katıl</Button>
+            </div>
+          </form>
+
+          <form onSubmit={create} className="mt-4 rounded-xl border border-line bg-surface p-5">
+            <div className="mb-3 flex items-center gap-2 font-semibold"><Plus className="size-4 text-brand" />Yeni takım kur</div>
+            <Field label="Takım adı" hint="Takımı kuran kişi kaptan olur; AI hesaplarını ve üyeleri kaptan yönetir.">
+              <Input value={name} onChange={e => setName(e.target.value)} placeholder="Ör. DerinMavi" maxLength={60} required />
+            </Field>
+            <Button type="submit" variant="secondary" className="mt-4 w-full" loading={busy === 'create'}>Takımı kur</Button>
+          </form>
+
+          {err && <p role="alert" className="mt-4 rounded-lg bg-danger-soft px-3 py-2 text-[13px] text-danger">{err}</p>}
+          <button onClick={() => supabase.auth.signOut()} className="mx-auto mt-6 flex items-center gap-1.5 text-[13px] text-muted hover:text-ink"><LogOut className="size-3.5" />Çıkış yap</button>
+        </div>
+      </main>
+    </div>
+  );
+}
