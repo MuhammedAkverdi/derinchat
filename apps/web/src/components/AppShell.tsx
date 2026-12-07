@@ -56,9 +56,16 @@ export function PageHeader({ title, subtitle, icon, actions, noPanelToggle }: { 
       </div>
       {actions}
       {!noPanelToggle && (
-        <IconButton label={panelOpen ? 'Todo panelini kapat' : 'Todo panelini aç'} active={panelOpen} onClick={togglePanel} className="hidden lg:inline-flex">
-          {panelOpen ? <PanelRightClose className="size-[18px]" /> : <PanelRightOpen className="size-[18px]" />}
-        </IconButton>
+        <span className="hidden lg:block">
+          <IconButton label={panelOpen ? 'Todo panelini kapat' : 'Todo panelini aç'} active={panelOpen} onClick={togglePanel}>
+            {panelOpen ? <PanelRightClose className="size-[18px]" /> : <PanelRightOpen className="size-[18px]" />}
+          </IconButton>
+        </span>
+      )}
+      {!noPanelToggle && (
+        <NavLink to="/todo" aria-label="Todo listesi" title="Todo listesi" className="inline-flex size-9 items-center justify-center rounded-lg text-muted hover:bg-surface-2 lg:hidden">
+          <CheckSquare className="size-[18px]" />
+        </NavLink>
       )}
     </header>
   );

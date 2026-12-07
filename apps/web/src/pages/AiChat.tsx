@@ -123,7 +123,7 @@ export function AiChatPage() {
               <p className="mt-2 text-sm text-muted">Aklındakini yaz. Yapılacak bir iş geçerse düzgün bir cümleye çevirip takımın todo listesine eklerim.</p>
               <div className="mt-6 grid gap-2 text-left">
                 {SUGGESTIONS.map(s => (
-                  <button key={s.text} onClick={() => send(s.text)} className="flex items-start gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-[14px] hover:border-brand/40 hover:bg-surface-2">
+                  <button key={s.text} onClick={() => send(s.text)} className="flex items-start gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-left text-[14px] hover:border-brand/40 hover:bg-surface-2">
                     <s.icon className="mt-0.5 size-4 shrink-0 text-brand" />{s.text}
                   </button>
                 ))}

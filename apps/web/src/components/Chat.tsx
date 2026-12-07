@@ -47,7 +47,8 @@ export function MessageList({ messages, empty, footer, highlightId }: { messages
 
 function MessageRow({ m, grouped, highlight }: { m: ChatMsg; grouped: boolean; highlight: boolean }) {
   return (
-    <div id={`m-${m.id}`} className={cx('group fade-in flex gap-3 rounded-xl px-2 py-1', grouped ? 'mt-0' : 'mt-3', highlight && 'bg-brand-soft ring-1 ring-brand/30')}>
+    <div id={`m-${m.id}`} className={cx('group flex gap-3 rounded-xl px-2 py-1', Date.now() - new Date(m.created_at).getTime() < 10_000 && 'fade-in',
+      grouped ? 'mt-0' : 'mt-3', highlight && 'bg-brand-soft ring-1 ring-brand/30')}>
       <div className="w-9 shrink-0">{!grouped && <Avatar name={m.name} color={m.color} size={36} ai={m.ai} />}</div>
       <div className="min-w-0 flex-1">
         {!grouped && (

@@ -93,6 +93,8 @@ async function handle(job: ClaimedJob) {
     try {
       const raw = await runProvider(await resolve(acc), pack, flat);
       const res = parseResult(raw);
+      // AI başlık önermediyse yeni sohbete ilk mesajdan kısa bir başlık ver
+      if (!res.title && job.job.kind === 'ai_chat' && !(job.context.history ?? []).length) res.title = shortTitle(job.message);
       const { data, error } = await db.rpc('bridge_complete_job', {
         tok: cfg.token, job: job.job.id,
         result: { ...res, provider: acc.label, error: false },
@@ -111,6 +113,11 @@ async function handle(job: ClaimedJob) {
   // Hiçbir hesap çalışmadı: güvenli tarafta kal, todo/hafıza yazma
   await db.rpc('bridge_complete_job', { tok: cfg.token, job: job.job.id,
     result: { reply: `Şu an cevap veremiyorum: ${lastErr}`, todos: [], memory: [], provider: 'köprü', error: true } });
+}
+
+function shortTitle(msg: string): string {
+  const words = msg.replace(/@derinai/gi, '').replace(/[^\p{L}\p{N}\s'-]/gu, ' ').split(/\s+/).filter(Boolean).slice(0, 5).join(' ');
+  return words ? words.charAt(0).toLocaleUpperCase('tr') + words.slice(1) : 'Sohbet';
 }
 
 // Her 8 kullanıcı mesajında bir kişinin sohbet özetini (devir notu) tazeler

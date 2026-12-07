@@ -1,0 +1,80 @@
+# DerinChat
+
+Takımın sohbeti ve DerinAI ile otomatik todo listesi.
+
+- **DerinAI sohbeti**: Herkes AI ile kendi sohbetlerini yapar. Mesajda yapılacak bir iş geçerse AI onu kısa ve düzgün
+  bir todo'ya çevirip takım listesine ekler. Kalıcı bilgileri (kararlar, kim neden sorumlu) hafızaya yazar.
+- **Takım sohbeti**: Kanallar (#genel ile başlar). `@derinai` yazınca AI cevap verir, gerekirse todo ekler.
+  `@` ile kişi etiketlenebilir.
+- **Todo sekmesi**: Açık/bitti, herkes/eklediklerim/bana atanan filtreleri, arama, son tarih, atama, kaynak mesaja git.
+  Her sayfada istenirse sağ panel olarak açılır (varsayılan kapalı, tercih hatırlanır).
+  Todo'yu kimin eklediğini yalnızca **kaptan** ve ekleyen kişi görür; herkes yalnızca **kendi** todo'sunu işaretler ve siler
+  (kendisine atanan todo'yu da işaretleyebilir).
+- **AI hesapları**: Kaptan, ChatGPT hesabını (Codex), OpenRouter'ı (tek tıkla bağlan), Claude/OpenAI/Gemini API
+  anahtarını ya da yerel Ollama'yı bağlar ve birini **ana AI** yapar. Ana AI çalışmazsa yedekler sırayla denenir.
+- **Kendi hafızası**: Hafıza modelde değil veritabanında durur; AI değiştirilince hiçbir şey kaybolmaz.
+  Ayrıntılar: [docs/HAFIZA.md](docs/HAFIZA.md). Yol haritası: [docs/YOL_HARITASI.md](docs/YOL_HARITASI.md).
+
+## Yapı
+
+```
+apps/web          React + Vite + Tailwind web uygulaması
+apps/mobile       (Faz 3) Expo ile iOS ve Android
+packages/core     Ortak kod: AI talimatları, cevap ayrıştırma, şifreleme, hesap türleri
+services/bridge   DerinAI köprüsü: AI işlerini alır, bağlı hesapla cevaplar
+supabase/         Veritabanı şeması (tablolar, RLS, RPC'ler)
+scripts/          Uçtan uca test betikleri
+prototype-v1/     İlk deneme (Node + SQLite), yalnızca arşiv
+```
+
+## Çalıştırma
+
+Node.js 22 veya üstü gerekir.
+
+```powershell
+npm install
+npm run dev
+```
+
+Web uygulaması `http://localhost:5173` adresinde açılır. Supabase projesi hazırdır (`packages/core/src/env.ts`).
+
+### AI köprüsü
+
+1. Web'de kaptan hesabıyla **Ayarlar → AI köprüsü → Köprü ekle** ile bir jeton al.
+2. Bu klasörde:
+
+```powershell
+npm run bridge -- --token dcb_...
+```
+
+Jeton ve köprünün şifreleme anahtarları `~/.derinchat-bridge/config.json` dosyasına kaydedilir; sonraki
+çalıştırmalarda sadece `npm run bridge` yeterli. Hafıza her 5 dakikada bir `~/DerinChat-Hafiza/` altına
+Obsidian kasası olarak yazılır.
+
+3. ChatGPT hesabını kullanmak için o bilgisayarda bir kez `codex login` çalıştır, sonra
+   **Ayarlar → AI hesapları → ChatGPT hesabı (Codex)** ekle.
+
+## Testler
+
+```powershell
+npm test
+```
+
+Uçtan uca (gerçek Supabase'e karşı; test hesapları `scripts/test-users.local` dosyasında):
+
+```powershell
+node scripts/e2e.mjs setup
+```
+
+```powershell
+node scripts/e2e.mjs run
+```
+
+`run` için köprünün çalışıyor olması gerekir.
+
+## Güvenlik notları
+
+- Tüm tablolarda satır güvenliği (RLS) açık. Kimin eklediği bilgisi ayrı tabloda (`todo_authors`) durur.
+- Köprü giriş yapmaz; yalnızca jetonuyla `bridge_*` fonksiyonlarını çağırabilir. Jetonun yalnızca özeti saklanır.
+- API anahtarları tarayıcıda köprünün açık anahtarıyla (RSA-OAEP 3072) şifrelenir; düz hali hiçbir yere yazılmaz.
+- Claude Pro/Max ve Google AI Pro abonelikleri sağlayıcı kuralları gereği bağlanmaz (hesap kapatılma riski).

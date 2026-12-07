@@ -50,8 +50,8 @@ Not: Bu kaynakların bir kısmı ikincil (blog); karar vermeden önce sağlayıc
 - [x] Prototip v1 (Node + SQLite) → `prototype-v1/`
 - [x] Araştırma: abonelik girişleri
 - [x] Supabase projesi `derinchat`
-- [ ] Monorepo: `apps/web`, `apps/mobile` (Faz 3), `packages/core`, `services/bridge`, `supabase/`
-- [ ] Veritabanı şeması + RLS + AI iş kuyruğu + hafıza fonksiyonları
+- [x] Monorepo: `apps/web`, `packages/core`, `services/bridge`, `supabase/`
+- [x] Veritabanı şeması + RLS + AI iş kuyruğu + hafıza fonksiyonları
 
 ### Faz 1 — Profesyonel web (MVP)
 - Giriş: e-posta + şifre, şifre sıfırlama; sonra Google ile giriş
