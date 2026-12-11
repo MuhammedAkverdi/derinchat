@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Moon, Sun, Monitor, LogOut } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Moon, Sun, Monitor, LogOut, Shield, FileText } from 'lucide-react';
 import { supabase, errText } from '../../lib/supabase';
 import { useApp } from '../../state/app';
 import { cx } from '../../lib/format';
@@ -60,6 +61,19 @@ export function ProfileTab() {
 
     <Card title="Klavye kısayolları" description="Uygulama içinde hızlı gezinmek için klavye kısayolları.">
       <ShortcutList />
+    </Card>
+
+    <Card title="Gizlilik ve KVKK">
+      <div className="flex flex-wrap gap-3 text-sm">
+        <Link to="/gizlilik" className="inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-3.5 py-2 font-medium text-ink transition-colors hover:bg-surface-2">
+          <Shield className="size-4 text-brand" />
+          Gizlilik Politikası
+        </Link>
+        <Link to="/kvkk" className="inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-3.5 py-2 font-medium text-ink transition-colors hover:bg-surface-2">
+          <FileText className="size-4 text-brand" />
+          KVKK Aydınlatma Metni
+        </Link>
+      </div>
     </Card>
 
     <Card title="Oturum">

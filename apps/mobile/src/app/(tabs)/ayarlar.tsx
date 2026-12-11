@@ -1,10 +1,12 @@
 // Ayarlar (mobil): profil, takım ve davet kodu, AI durumu, çıkış. AI hesapları web'den yönetilir.
 import { useState } from 'react';
-import { Alert, ScrollView, Share, Text, View } from 'react-native';
+import { Alert, Linking, ScrollView, Share, Text, View } from 'react-native';
 import { supabase, errText } from '../../lib/supabase';
 import { useApp } from '../../state/app';
 import { useColors } from '../../lib/theme';
 import { Avatar, Button, Card, Input } from '../../components/ui';
+
+const WEB_URL = 'https://derinchat.vercel.app';
 
 export default function Ayarlar() {
   const c = useColors();
@@ -52,6 +54,12 @@ export default function Ayarlar() {
         <Text style={{ color: c.text, fontWeight: '700', fontSize: 16 }}>DerinAI</Text>
         <Text style={label}>{aiStatus?.online ? `Çevrimiçi${aiStatus.main ? ` · ${aiStatus.main.label}` : ' · deneme modu'}` : 'Çevrimdışı: kaptanın bilgisayarındaki köprü kapalı.'}</Text>
         <Text style={label}>AI hesapları ve köprü web uygulamasındaki Ayarlar'dan yönetilir.</Text>
+      </Card>
+
+      <Card>
+        <Text style={{ color: c.text, fontWeight: '700', fontSize: 16 }}>Gizlilik ve KVKK</Text>
+        <Button title="Gizlilik Politikası" variant="secondary" onPress={() => Linking.openURL(`${WEB_URL}/gizlilik`)} />
+        <Button title="KVKK Aydınlatma Metni" variant="secondary" onPress={() => Linking.openURL(`${WEB_URL}/kvkk`)} />
       </Card>
 
       <Button title="Çıkış yap" variant="secondary" onPress={signOut} />

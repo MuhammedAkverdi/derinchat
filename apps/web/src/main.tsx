@@ -13,6 +13,7 @@ import { ChannelPage } from './pages/Channel';
 import { TodosPage } from './pages/Todos';
 import { SettingsPage } from './pages/Settings';
 import { OpenRouterCallback } from './pages/OpenRouterCallback';
+import { PrivacyPage, KvkkPage } from './pages/Legal';
 
 function Gate({ children, needTeam = true }: { children: React.ReactNode; needTeam?: boolean }) {
   const { ready, session, team } = useApp();
@@ -27,6 +28,8 @@ function Root() {
   return (
     <Routes>
       <Route path="/giris" element={<AuthPage />} />
+      <Route path="/gizlilik" element={<PrivacyPage />} />
+      <Route path="/kvkk" element={<KvkkPage />} />
       <Route path="/katil/:code" element={<JoinPage />} />
       <Route path="/baslangic" element={<Gate needTeam={false}><Onboarding /></Gate>} />
       <Route path="/oauth/openrouter" element={<Gate><OpenRouterCallback /></Gate>} />

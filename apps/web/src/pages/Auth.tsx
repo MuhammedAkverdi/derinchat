@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { MailCheck } from 'lucide-react';
 import { supabase, errText } from '../lib/supabase';
 import { useApp } from '../state/app';
@@ -19,6 +19,7 @@ export function AuthPage() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
+  const [consent, setConsent] = useState(false);
   const [sentText, setSentText] = useState('');
 
   // Şifre sıfırlama bağlantısından gelindiyse yeni şifre iste; OAuth dönüş hatasını yakala
@@ -33,6 +34,7 @@ export function AuthPage() {
   if (session && mode !== 'reset') return <Navigate to={next} replace />;
 
   async function signInWithGoogle() {
+    if (mode === 'register' && !consent) return;
     setErr(''); setGoogleBusy(true);
     try {
       const { error } = await supabase.auth.signInWithOAuth({
@@ -53,6 +55,7 @@ export function AuthPage() {
         const { error } = await supabase.auth.signInWithPassword({ email, password: pw });
         if (error) throw error;
       } else if (mode === 'register') {
+        if (!consent) throw new Error('Devam etmek için gizlilik ve KVKK onayını işaretlemelisin.');
         if (name.trim().length < 2) throw new Error('Adını yaz (en az 2 harf).');
         const { data, error } = await supabase.auth.signUp({
           email, password: pw,
@@ -106,8 +109,24 @@ export function AuthPage() {
                 </Field>
               )}
               {mode === 'login' && <button type="button" onClick={() => setMode('forgot')} className="-mt-2 justify-self-end text-[13px] text-brand hover:underline">Şifremi unuttum</button>}
+              {mode === 'register' && (
+                <label className="flex items-start gap-2.5 text-[13px] leading-snug text-muted cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={consent}
+                    onChange={e => setConsent(e.target.checked)}
+                    required
+                    className="mt-0.5 size-4 shrink-0 rounded border-line accent-brand"
+                  />
+                  <span>
+                    <Link to="/gizlilik" target="_blank" rel="noreferrer" className="font-medium text-brand hover:underline">Gizlilik politikasını</Link> ve{' '}
+                    <Link to="/kvkk" target="_blank" rel="noreferrer" className="font-medium text-brand hover:underline">KVKK aydınlatma metnini</Link> okudum,
+                    verilerimin yurt dışında işlenmesine açık rıza veriyorum.
+                  </span>
+                </label>
+              )}
               {err && <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[13px] text-danger">{err}</p>}
-              <Button type="submit" loading={busy} disabled={googleBusy} className="w-full">
+              <Button type="submit" loading={busy} disabled={googleBusy || (mode === 'register' && !consent)} className="w-full">
                 {{ login: 'Giriş yap', register: 'Hesap oluştur', forgot: 'Bağlantı gönder', reset: 'Şifreyi kaydet', sent: '' }[mode]}
               </Button>
               {(mode === 'login' || mode === 'register') && (
@@ -117,7 +136,7 @@ export function AuthPage() {
                     <span className="px-3">veya</span>
                     <div className="flex-1 border-t border-line" />
                   </div>
-                  <Button type="button" variant="secondary" loading={googleBusy} disabled={busy} onClick={signInWithGoogle} className="w-full">
+                  <Button type="button" variant="secondary" loading={googleBusy} disabled={busy || (mode === 'register' && !consent)} onClick={signInWithGoogle} className="w-full">
                     <GoogleIcon />
                     Google ile devam et
                   </Button>
@@ -129,6 +148,11 @@ export function AuthPage() {
               </p>
             </form>
           )}
+          <div className="mt-8 flex items-center justify-center gap-3 text-xs text-muted">
+            <Link to="/gizlilik" className="hover:text-ink hover:underline">Gizlilik Politikası</Link>
+            <span aria-hidden="true">·</span>
+            <Link to="/kvkk" className="hover:text-ink hover:underline">KVKK Aydınlatma Metni</Link>
+          </div>
         </div>
       </main>
     </div>
