@@ -9,7 +9,7 @@ import { cx } from '../../lib/format';
 import type { AiAccount } from '../../lib/types';
 import { Badge, Button, Card, ConfirmButton, Field, Input, Modal, Spinner, useToast } from '../../components/ui';
 
-const VERTEX_MODEL_PRESETS = [VERTEX_DEFAULT_MODEL, 'gemini-2.5-flash', 'gemini-2.5-pro'] as const;
+const VERTEX_MODEL_PRESETS = [VERTEX_DEFAULT_MODEL, 'gemini-3.5-flash'] as const;
 
 export function AccountsTab() {
   const { team, on, refreshAiStatus } = useApp();
