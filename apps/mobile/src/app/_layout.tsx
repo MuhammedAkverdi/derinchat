@@ -1,10 +1,19 @@
+import { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { AppProvider } from '../state/app';
+import { AppProvider, useApp } from '../state/app';
 import { useColors } from '../lib/theme';
+import { subscribeNotificationResponses } from '../lib/notifications';
 
 function RootStack() {
   const c = useColors();
+  const { ready, session } = useApp();
+
+  useEffect(() => {
+    if (!ready || !session) return;
+    return subscribeNotificationResponses();
+  }, [ready, session]);
+
   return (
     <>
       <StatusBar style="light" />

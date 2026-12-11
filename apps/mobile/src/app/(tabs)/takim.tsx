@@ -1,6 +1,7 @@
 // Takım sohbeti: kanal seçici + mesajlar; @derinai ile AI çağrılır
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 import { supabase, errText } from '../../lib/supabase';
 import { useApp } from '../../state/app';
 import { useColors } from '../../lib/theme';
@@ -11,7 +12,11 @@ export default function Takim() {
   const c = useColors();
   const { channels, team, session, profiles, on, aiStatus } = useApp();
   const uid = session?.user.id;
-  const [chId, setChId] = useState<string | null>(null);
+  const { channel: paramChannelId } = useLocalSearchParams<{ channel?: string }>();
+  const [chId, setChId] = useState<string | null>(paramChannelId ?? null);
+  useEffect(() => {
+    if (paramChannelId) setChId(paramChannelId);
+  }, [paramChannelId]);
   const channel = channels.find(x => x.id === chId) ?? channels[0];
   const [msgs, setMsgs] = useState<any[]>([]);
   const [pending, setPending] = useState(false);

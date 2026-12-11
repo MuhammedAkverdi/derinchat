@@ -8,7 +8,7 @@ import { Avatar, Button, Card, Input } from '../../components/ui';
 
 export default function Ayarlar() {
   const c = useColors();
-  const { me, session, team, role, members, profiles, aiStatus, reloadTeam } = useApp();
+  const { me, session, team, role, members, profiles, aiStatus, reloadTeam, signOut } = useApp();
   const [name, setName] = useState(me?.display_name ?? '');
   const [busy, setBusy] = useState(false);
 
@@ -54,7 +54,7 @@ export default function Ayarlar() {
         <Text style={label}>AI hesapları ve köprü web uygulamasındaki Ayarlar'dan yönetilir.</Text>
       </Card>
 
-      <Button title="Çıkış yap" variant="secondary" onPress={() => supabase.auth.signOut()} />
+      <Button title="Çıkış yap" variant="secondary" onPress={signOut} />
     </ScrollView>
   );
 }

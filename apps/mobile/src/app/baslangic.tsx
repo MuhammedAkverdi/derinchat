@@ -8,7 +8,7 @@ import { Button, Card, Input } from '../components/ui';
 
 export default function Baslangic() {
   const c = useColors();
-  const { session, team, reloadTeam } = useApp();
+  const { session, team, reloadTeam, signOut } = useApp();
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [err, setErr] = useState('');
@@ -35,7 +35,7 @@ export default function Baslangic() {
         <Button title="Takımı kur (kaptan sen olursun)" variant="secondary" onPress={() => run('create')} loading={busy === 'create'} disabled={!name.trim()} />
       </Card>
       {!!err && <Text style={{ color: c.danger }}>{err}</Text>}
-      <Button title="Çıkış yap" variant="secondary" onPress={() => supabase.auth.signOut()} />
+      <Button title="Çıkış yap" variant="secondary" onPress={signOut} />
     </ScrollView>
   );
 }
