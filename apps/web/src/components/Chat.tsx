@@ -346,12 +346,14 @@ export function Composer({ onSend, placeholder, mentions, disabled, autoFocus }:
       <div className="relative mx-auto max-w-3xl">
         {options.length > 0 && (
           <div id={listboxId} role="listbox" aria-label="Etiket önerileri"
-            className="dc-pop shadow-float absolute bottom-full mb-2 w-64 overflow-hidden rounded-xl border border-line bg-surface py-1">
+            className="dc-pop shadow-float absolute bottom-full mb-2 w-80 max-w-full overflow-hidden rounded-xl border border-line bg-surface py-1">
             {options.map((o, i) => (
               <button type="button" key={o.key} id={`${listboxId}-opt-${i}`} role="option" tabIndex={-1} aria-selected={i === safeSel}
                 onMouseDown={e => { e.preventDefault(); pick(o.key); }}
                 className={cx('flex w-full items-center gap-2.5 px-3 min-h-11 sm:min-h-8 py-1.5 text-left text-sm transition-colors', i === safeSel ? 'bg-brand-soft' : 'hover:bg-surface-2')}>
-                <Avatar name={o.label} color={o.color} ai={o.ai} size={22} /><span className="font-medium">{o.label}</span><span className="text-muted">@{o.key}</span>
+                <Avatar name={o.label} color={o.color} ai={o.ai} size={22} />
+                <span className="min-w-0 flex-1 truncate font-medium">{o.label}</span>
+                <span className="max-w-[50%] shrink-0 truncate text-muted">@{o.key}</span>
               </button>
             ))}
           </div>
