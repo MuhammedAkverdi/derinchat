@@ -4,6 +4,8 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import {
   buildPrompt,
+  buildSummaryPrompt,
+  shouldRefreshSummary,
   parseResult,
   extractVertexText,
   isValidVertexModel,
@@ -158,33 +160,32 @@ async function getAccessToken(sa: ServiceAccount): Promise<string> {
   return data.access_token;
 }
 
-async function callVertex(pack: PromptPack, model: string): Promise<string> {
+async function callVertex(pack: PromptPack, model: string, options?: { jsonMode?: boolean }): Promise<string> {
   if (!isValidVertexModel(model)) {
     throw new Error(`Geçersiz Vertex AI model adı: ${model}`);
   }
   const { sa, project, location, thinkingLevel } = loadVertexConfig();
   const token = await getAccessToken(sa);
+  const jsonMode = options?.jsonMode ?? true;
 
   const host = location === 'global' ? 'aiplatform.googleapis.com' : `${location}-aiplatform.googleapis.com`;
   const url = `https://${host}/v1/projects/${project}/locations/${location}/publishers/google/models/${model}:generateContent`;
 
-  const makeBody = (includeThinking: boolean) => ({
-    systemInstruction: {
-      parts: [{ text: pack.system }],
-    },
-    contents: pack.messages.map((m) => ({
-      role: m.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: m.content }],
-    })),
-    generationConfig: includeThinking
-      ? {
-        responseMimeType: 'application/json',
-        thinkingConfig: { thinkingLevel },
-      }
-      : {
-        responseMimeType: 'application/json',
+  const makeBody = (includeThinking: boolean) => {
+    const generationConfig: Record<string, unknown> = {};
+    if (jsonMode) generationConfig.responseMimeType = 'application/json';
+    if (includeThinking) generationConfig.thinkingConfig = { thinkingLevel };
+    return {
+      systemInstruction: {
+        parts: [{ text: pack.system }],
       },
-  });
+      contents: pack.messages.map((m) => ({
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: m.content }],
+      })),
+      ...(Object.keys(generationConfig).length > 0 ? { generationConfig } : {}),
+    };
+  };
 
   const send = async (includeThinking: boolean) => {
     const res = await fetch(url, {
@@ -271,6 +272,24 @@ async function processJob(supabaseUrl: string, serviceRoleKey: string, jobId: st
 
     if (acc?.id) {
       await db.from('ai_accounts').update({ last_error: null }).eq('id', acc.id);
+    }
+
+    if (claimed.job.kind === 'ai_chat' && shouldRefreshSummary(claimed.context.user_message_count ?? 0)) {
+      try {
+        const sumPack = buildSummaryPrompt(claimed, res.reply);
+        const rawSum = await callVertex(sumPack, model, { jsonMode: false });
+        const sumBody = rawSum.split('\n').filter((l) => l.trim().startsWith('-')).join('\n') || rawSum.trim();
+        if (sumBody) {
+          const { error: sumRpcErr } = await db.rpc('cloud_save_summary', {
+            t: claimed.team.id,
+            target_user: claimed.user.id,
+            body: sumBody,
+          });
+          if (sumRpcErr) console.warn('cloud_save_summary failed:', sumRpcErr.message);
+        }
+      } catch (sumErr) {
+        console.warn('summary refresh failed:', sumErr instanceof Error ? sumErr.message : String(sumErr));
+      }
     }
   } catch (e: unknown) {
     const errMsg = e instanceof Error ? e.message : String(e);
