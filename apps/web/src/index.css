@@ -4,6 +4,7 @@
 
 /* Renkler tek yerde: açık ve koyu tema aynı isimleri kullanır */
 :root {
+  color-scheme: light;
   --bg: #f6f7fb;
   --surface: #ffffff;
   --surface-2: #f1f3f9;
@@ -25,6 +26,7 @@
   --danger-soft: #fdecec;
 }
 .dark {
+  color-scheme: dark;
   --bg: #0a0f1d;
   --surface: #0f172a;
   --surface-2: #162036;
@@ -82,11 +84,13 @@ body {
 }
 * { min-width: 0; }
 ::selection { background: color-mix(in srgb, var(--brand) 25%, transparent); }
-:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 6px; }
+:focus-visible:not(.outline-none) { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 6px; }
 input, textarea, select { font-size: 16px; }
 @media (min-width: 768px) { input, textarea, select { font-size: 15px; } }
 
 .scroll-thin { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 40%, transparent) transparent; }
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
 
 @keyframes dc-pulse { 0%, 80%, 100% { opacity: .25; transform: translateY(0) } 40% { opacity: 1; transform: translateY(-2px) } }
 .typing-dot { animation: dc-pulse 1.2s infinite ease-in-out; }
@@ -105,5 +109,6 @@ input, textarea, select { font-size: 16px; }
 .md code { font-size: .88em; background: color-mix(in srgb, var(--muted) 15%, transparent); padding: .1em .35em; border-radius: 5px; }
 .md pre { background: var(--surface-2); padding: .75em; border-radius: 10px; overflow-x: auto; margin: .5em 0; }
 .md pre code { background: none; padding: 0; }
+.md, .md a { overflow-wrap: anywhere; word-break: break-word; }
 .md a { color: var(--brand); text-decoration: underline; }
 .md strong { font-weight: 600; }

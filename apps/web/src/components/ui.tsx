@@ -1,5 +1,5 @@
 // Küçük, tutarlı arayüz parçaları
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { createPortal } from 'react-dom';
 import { Loader2, X, CheckCircle2, AlertCircle, Info } from 'lucide-react';
 import { cx, initials } from '../lib/format';
@@ -33,14 +33,14 @@ export function IconButton({ label, className, children, active, ...p }: ButtonH
   );
 }
 
-const field = 'w-full rounded-lg border border-line bg-surface px-3 py-2 text-ink placeholder:text-muted/70 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20';
+const field = 'w-full rounded-lg border border-line bg-surface px-3 py-2 text-ink placeholder:text-muted/70 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-muted disabled:opacity-80';
 export const Input = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={cx(field, 'h-10', className)} />;
 export const Textarea = ({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea {...p} className={cx(field, className)} />;
 export const Select = ({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={cx(field, 'h-10 pr-8', className)} />;
 
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
-    <label className="grid gap-1.5">
+    <label className="grid w-full gap-1.5">
       <span className="text-[13px] font-medium text-ink">{label}</span>
       {children}
       {hint && <span className="text-xs text-muted">{hint}</span>}
@@ -158,9 +158,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 /** Basit açılır menü */
-export function Menu({ trigger, children, align = 'right' }: { trigger: (open: () => void) => ReactNode; children: (close: () => void) => ReactNode; align?: 'left' | 'right' }) {
+export function Menu({ trigger, children, align = 'right', placement = 'auto' }: { trigger: (open: () => void) => ReactNode; children: (close: () => void) => ReactNode; align?: 'left' | 'right'; placement?: 'auto' | 'down' | 'up' }) {
   const [open, setOpen] = useState(false);
+  const [dir, setDir] = useState<'down' | 'up'>(placement === 'up' ? 'up' : 'down');
   const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!open) return;
+    if (placement !== 'auto') { setDir(placement); return; }
+    const rect = ref.current?.getBoundingClientRect();
+    if (!rect) return;
+    setDir(window.innerHeight - rect.bottom < 220 ? 'up' : 'down');
+  }, [open, placement]);
   useEffect(() => {
     if (!open) return;
     const h = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
@@ -172,7 +180,9 @@ export function Menu({ trigger, children, align = 'right' }: { trigger: (open: (
     <div ref={ref} className="relative">
       {trigger(() => setOpen(o => !o))}
       {open && (
-        <div className={cx('fade-in absolute z-40 mt-1 min-w-48 overflow-hidden rounded-xl border border-line bg-surface py-1 shadow-xl', align === 'right' ? 'right-0' : 'left-0')}>
+        <div className={cx('fade-in scroll-thin absolute z-40 max-h-72 min-w-48 overflow-y-auto rounded-xl border border-line bg-surface py-1 shadow-xl',
+          dir === 'up' ? 'bottom-full mb-1.5' : 'top-full mt-1.5',
+          align === 'right' ? 'right-0' : 'left-0')}>
           {children(() => setOpen(false))}
         </div>
       )}

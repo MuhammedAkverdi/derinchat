@@ -53,11 +53,11 @@ export function AppShell() {
 
   return (
     <ShellCtx.Provider value={{ panelOpen: showPanel, togglePanel, openNav: () => setNavOpen(true) }}>
-      <div className="flex h-full">
+      <div className="flex h-dvh overflow-hidden">
         <aside className="hidden w-[264px] shrink-0 md:flex"><Sidebar /></aside>
         {navOpen && (
           <div className="fixed inset-0 z-40 flex md:hidden" onClick={() => setNavOpen(false)}>
-            <div className="fade-in flex w-[84%] max-w-[300px]" onClick={e => e.stopPropagation()}><Sidebar onClose={() => setNavOpen(false)} /></div>
+            <div className="fade-in flex h-full w-[84%] max-w-[300px]" onClick={e => e.stopPropagation()}><Sidebar onClose={() => setNavOpen(false)} /></div>
             <div className="flex-1 bg-black/40" />
           </div>
         )}
@@ -155,11 +155,11 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
 
       <button onClick={() => nav('/ayarlar/ai')} className="mx-3 mb-2 flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12.5px] hover:bg-white/5">
         <span className={cx('size-2 shrink-0 rounded-full', aiStatus?.online ? 'bg-emerald-400' : 'bg-zinc-500')} />
-        <span className="truncate">{aiStatus?.online ? `DerinAI çevrimiçi${aiStatus.main ? ` · ${aiStatus.main.label}` : ' · deneme modu'}` : 'DerinAI çevrimdışı'}</span>
+        <span className="truncate">{aiStatus?.online ? (aiStatus.main?.kind === 'vertex' ? 'DerinAI · Vertex AI (7/24)' : 'DerinAI çevrimiçi') : 'DerinAI bağlı değil'}</span>
       </button>
 
       <div className="border-t border-white/10 p-3">
-        <Menu align="left" trigger={open => (
+        <Menu align="left" placement="up" trigger={open => (
           <button onClick={open} className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left hover:bg-white/5">
             <Avatar name={me?.display_name || '?'} color={me?.avatar_color} size={30} />
             <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-medium text-white">{me?.display_name}</span><span className="block truncate text-xs">{session?.user.email}</span></span>

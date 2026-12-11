@@ -7,7 +7,7 @@ import { useApp } from '../state/app';
 import type { AiJob, AiMessage } from '../lib/types';
 import { PageHeader } from '../components/AppShell';
 import { Composer, MessageList, OfflineBanner, Typing, type ChatMsg } from '../components/Chat';
-import { Avatar, Button, Input, Menu, MenuItem, Modal, Spinner, useToast } from '../components/ui';
+import { Avatar, Button, EmptyState, Input, Menu, MenuItem, Modal, Spinner, useToast } from '../components/ui';
 
 const SUGGESTIONS = [
   { icon: ListTodo, text: 'Bu hafta giriş ekranını bitirmem, cuma da müşteriye demo hazırlamam lazım.' },
@@ -20,7 +20,7 @@ export function AiChatPage() {
   const nav = useNavigate();
   const loc = useLocation();
   const toast = useToast();
-  const { team, session, me, conversations, on, reloadConversations } = useApp();
+  const { team, session, me, conversations, conversationsReady, on, reloadConversations } = useApp();
   const uid = session!.user.id;
   const [msgs, setMsgs] = useState<AiMessage[] | null>(null);
   const [jobs, setJobs] = useState<AiJob[]>([]);
@@ -101,11 +101,12 @@ export function AiChatPage() {
   })), [msgs, uid, me]);
 
   const thinking = jobs.length > 0;
+  const notFound = Boolean(id && conversationsReady && !conv && msgs !== null && msgs.length === 0);
 
   return (
     <>
-      <PageHeader title={id ? conv?.title ?? 'Sohbet' : 'DerinAI'} subtitle={id ? 'DerinAI ile kişisel sohbet' : 'Yeni sohbet'} icon={<Sparkles className="size-[18px]" />}
-        actions={id && (
+      <PageHeader title={notFound ? 'Sohbet bulunamadı' : id ? conv?.title ?? 'Sohbet' : 'DerinAI'} subtitle={notFound ? undefined : id ? 'DerinAI ile kişisel sohbet' : 'Yeni sohbet'} icon={<Sparkles className="size-[18px]" />}
+        actions={id && !notFound && (
           <Menu trigger={open => <button onClick={open} aria-label="Sohbet seçenekleri" className="rounded-lg p-2 text-muted hover:bg-surface-2 hover:text-ink"><MoreHorizontal className="size-[18px]" /></button>}>
             {close => (<>
               <MenuItem onClick={() => { close(); setTitle(conv?.title ?? ''); setRenaming(true); }}><Pencil className="size-4" />Yeniden adlandır</MenuItem>
@@ -114,7 +115,14 @@ export function AiChatPage() {
           </Menu>
         )} />
       <OfflineBanner />
-      {msgs === null ? <div className="flex flex-1 items-center justify-center"><Spinner /></div> : (
+      {msgs === null ? <div className="flex flex-1 items-center justify-center"><Spinner /></div> : notFound ? (
+        <div className="flex flex-1 items-center justify-center">
+          <EmptyState icon={<Sparkles className="size-6" />} title="Sohbet bulunamadı"
+            action={<Button onClick={() => nav('/ai')}>Yeni sohbet başlat</Button>}>
+            Bu sohbet bulunamadı veya yalnızca oluşturan kişiye özel.
+          </EmptyState>
+        </div>
+      ) : (
         <MessageList messages={chat} highlightId={highlightId} footer={thinking ? <Typing /> : null}
           empty={!id && (
             <div className="mx-auto my-auto w-full max-w-xl py-10 text-center">
@@ -131,7 +139,7 @@ export function AiChatPage() {
             </div>
           )} />
       )}
-      <Composer onSend={send} placeholder="DerinAI'a yaz…" autoFocus />
+      {!notFound && <Composer onSend={send} placeholder="DerinAI'a yaz…" autoFocus />}
       <Modal open={renaming} onClose={() => setRenaming(false)} title="Sohbeti yeniden adlandır"
         footer={<><Button variant="secondary" onClick={() => setRenaming(false)}>Vazgeç</Button><Button onClick={rename}>Kaydet</Button></>}>
         <Input value={title} onChange={e => setTitle(e.target.value)} maxLength={120} autoFocus onKeyDown={e => e.key === 'Enter' && rename()} />

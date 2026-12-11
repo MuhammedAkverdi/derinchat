@@ -62,32 +62,34 @@ export function TodosPage() {
     <>
       <PageHeader title="Todo" subtitle={`${openCount} açık · ${doneCount} bitti`} icon={<CheckSquare className="size-[18px]" />} noPanelToggle />
       <div className="scroll-thin flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-3xl px-4 py-6 md:px-6">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex rounded-lg border border-line bg-surface p-0.5">
+        <div className="mx-auto max-w-4xl px-4 py-6 md:px-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="inline-flex h-9 w-fit items-center rounded-lg border border-line bg-surface p-0.5">
               {(['open', 'done'] as const).map(x => (
-                <button key={x} onClick={() => setTab(x)} className={cx('rounded-md px-3 py-1.5 text-[13px] font-medium', tab === x ? 'bg-brand text-white' : 'text-muted hover:text-ink')}>
+                <button key={x} onClick={() => setTab(x)} className={cx('h-8 rounded-md px-3 text-[13px] font-medium', tab === x ? 'bg-brand text-white' : 'text-muted hover:text-ink')}>
                   {x === 'open' ? `Açık (${openCount})` : `Bitti (${doneCount})`}
                 </button>
               ))}
             </div>
-            <div className="flex gap-1">
-              {([['all', 'Herkes'], ['mine', 'Eklediklerim'], ['assigned', 'Bana atanan']] as [Scope, string][]).map(([s, l]) => (
-                <button key={s} onClick={() => setScope(s)} className={cx('rounded-lg px-2.5 py-1.5 text-[13px] font-medium', scope === s ? 'bg-brand-soft text-brand' : 'text-muted hover:bg-surface-2')}>{l}</button>
-              ))}
-            </div>
-            {role === 'captain' && (
-              <select value={person} onChange={e => setPerson(e.target.value)} aria-label="Kişiye göre süz"
-                className="h-8 rounded-lg border border-line bg-surface px-2 text-[13px] text-ink">
-                <option value="">Tüm kişiler</option>
-                {members.map(m => profiles[m.user_id] && <option key={m.user_id} value={m.user_id}>{profiles[m.user_id].display_name}</option>)}
-              </select>
-            )}
-            <label className="relative ml-auto w-full sm:w-56">
+            <label className="relative w-full sm:w-64">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted" />
               <input value={q} onChange={e => setQ(e.target.value)} placeholder="Todo ara" aria-label="Todo ara"
                 className="h-9 w-full rounded-lg border border-line bg-surface pl-8 pr-3 text-[14px] outline-none focus:border-brand" />
             </label>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1">
+              {([['all', 'Herkes'], ['mine', 'Eklediklerim'], ['assigned', 'Bana atanan']] as [Scope, string][]).map(([s, l]) => (
+                <button key={s} onClick={() => setScope(s)} className={cx('inline-flex h-9 items-center rounded-lg px-2.5 text-[13px] font-medium', scope === s ? 'bg-brand-soft text-brand' : 'text-muted hover:bg-surface-2')}>{l}</button>
+              ))}
+            </div>
+            {role === 'captain' && (
+              <select value={person} onChange={e => setPerson(e.target.value)} aria-label="Kişiye göre süz"
+                className="h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-[13px] text-ink sm:w-auto sm:min-w-[160px]">
+                <option value="">Tüm kişiler</option>
+                {members.map(m => profiles[m.user_id] && <option key={m.user_id} value={m.user_id}>{profiles[m.user_id].display_name}</option>)}
+              </select>
+            )}
           </div>
 
           {tab === 'open' && <div className="mt-5"><AddTodo /></div>}

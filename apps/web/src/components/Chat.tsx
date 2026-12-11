@@ -59,7 +59,7 @@ function MessageRow({ m, grouped, highlight }: { m: ChatMsg; grouped: boolean; h
             {m.ai && m.meta.provider && <span className="hidden text-[11px] text-muted/80 sm:inline">· {m.meta.provider}</span>}
           </div>
         )}
-        <div className={cx('text-[14.5px] leading-relaxed', m.ai && 'rounded-xl rounded-tl-sm bg-ai px-3.5 py-2.5 mt-1 w-fit max-w-full', m.meta.error && 'bg-warn-soft')}>
+        <div className={cx('break-words [overflow-wrap:anywhere] text-[14.5px] leading-relaxed', m.ai && 'rounded-xl rounded-tl-sm bg-ai px-3.5 py-2.5 mt-1 w-fit max-w-full', m.meta.error && 'bg-warn-soft')}>
           {m.meta.error && <AlertTriangle className="mb-1 size-4 text-warn" />}
           <Markdown text={m.content} />
           <TodoChips added={m.meta.added} />
@@ -98,10 +98,16 @@ export function OfflineBanner() {
   const { aiStatus, role } = useApp();
   if (!aiStatus || aiStatus.online) return null;
   return (
-    <div className="mx-auto mt-2 flex max-w-3xl items-start gap-2 rounded-xl border border-warn/30 bg-warn-soft px-3 py-2 text-[13px] text-warn">
-      <WifiOff className="mt-0.5 size-4 shrink-0" />
-      <span>DerinAI şu an çevrimdışı; mesajın sıraya alınır ve köprü açılınca cevaplanır. {role === 'captain'
-        ? <Link to="/ayarlar/kopru" className="font-medium underline">Köprüyü kur</Link> : 'Kaptana haber ver.'}</span>
+    <div className="mx-3 md:mx-6">
+      <div className="mx-auto mt-2 flex max-w-3xl items-start gap-2 rounded-xl border border-warn/30 bg-warn-soft px-3 py-2 text-[13px] text-warn">
+        <WifiOff className="mt-0.5 size-4 shrink-0" />
+        <span>
+          DerinAI henüz bağlı değil.{' '}
+          {role === 'captain' ? (
+            <Link to="/ayarlar/ai" className="font-medium underline">Ayarlar → Bağlayıcılar&apos;dan Vertex AI&apos;ı bağla</Link>
+          ) : "Kaptanın Ayarlar → Bağlayıcılar'dan Vertex AI'ı bağlaması gerekiyor."}
+        </span>
+      </div>
     </div>
   );
 }

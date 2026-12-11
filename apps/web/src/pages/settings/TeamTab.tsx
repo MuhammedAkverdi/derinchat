@@ -26,12 +26,12 @@ export function TeamTab({ isNew }: { isNew?: boolean }) {
     {isNew && captain && (
       <div className="flex items-start gap-3 rounded-xl border border-brand/30 bg-brand-soft p-4 text-sm">
         <PartyPopper className="mt-0.5 size-5 shrink-0 text-brand" />
-        <div><p className="font-semibold text-ink">Takımın hazır!</p><p className="mt-0.5 text-muted">Aşağıdaki bağlantıyı takım arkadaşlarına gönder. Sonra <button className="font-medium text-brand underline" onClick={() => nav('/ayarlar/kopru')}>AI köprüsünü kur</button>, böylece DerinAI cevap vermeye başlar.</p></div>
+        <div><p className="font-semibold text-ink">Takımın hazır!</p><p className="mt-0.5 text-muted">Aşağıdaki bağlantıyı takım arkadaşlarına gönder. Sonra <button className="font-medium text-brand underline" onClick={() => nav('/ayarlar/ai')}>Bağlayıcılardan Vertex AI&apos;ı bağla</button>, böylece DerinAI cevap vermeye başlar.</p></div>
       </div>
     )}
 
     <Card title="Takım" description={captain ? 'Takım adını yalnızca kaptan değiştirebilir.' : undefined}>
-      <div className="flex gap-2">
+      <div className="max-w-md">
         <Field label="Takım adı"><Input value={name} onChange={e => setName(e.target.value)} disabled={!captain} maxLength={60} /></Field>
       </div>
       {captain && name.trim() && name.trim() !== team.name && (

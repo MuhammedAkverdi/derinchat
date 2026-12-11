@@ -82,7 +82,7 @@ export function TodoItem({ todo: t, compact, highlight }: { todo: Todo; compact?
         <button onClick={open} aria-label="Todo seçenekleri" className="rounded-md p-1 text-muted opacity-60 hover:bg-surface-2 hover:text-ink group-hover:opacity-100"><MoreHorizontal className="size-4" /></button>
       )}>
         {close => (<>
-          {(t.source_ref.conversation_id || t.source_ref.channel_id) && <MenuItem onClick={() => { close(); goSource(); }}><MessageSquareText className="size-4" />Kaynak mesaja git</MenuItem>}
+          {(t.source_ref.channel_id || (t.source_ref.conversation_id && mine)) && <MenuItem onClick={() => { close(); goSource(); }}><MessageSquareText className="size-4" />Kaynak mesaja git</MenuItem>}
           {mine && <MenuItem onClick={() => { close(); setEditing(true); }}><Pencil className="size-4" />Düzenle</MenuItem>}
           {canToggle && <MenuItem onClick={() => { close(); setPickDate(true); }}><CalendarDays className="size-4" />{t.due_date ? 'Tarihi değiştir' : 'Son tarih ekle'}</MenuItem>}
           {canToggle && t.due_date && <MenuItem onClick={() => { close(); patch({ due_date: null }); }}><CalendarDays className="size-4" />Tarihi kaldır</MenuItem>}

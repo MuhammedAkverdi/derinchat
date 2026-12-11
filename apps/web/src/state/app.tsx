@@ -16,6 +16,7 @@ interface AppState {
   profiles: Record<string, Profile>;
   channels: Channel[];
   conversations: Conversation[];
+  conversationsReady: boolean;
   todos: Todo[];
   authors: Record<string, string>;     // todo_id → user_id (yalnızca görebildiklerin)
   aiStatus: AiStatus | null;
@@ -43,6 +44,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [profiles, setProfiles] = useState<Record<string, Profile>>({});
   const [channels, setChannels] = useState<Channel[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [conversationsReady, setConversationsReady] = useState(false);
   const [todos, setTodos] = useState<Todo[]>([]);
   const [authors, setAuthors] = useState<Record<string, string>>({});
   const [aiStatus, setAiStatus] = useState<AiStatus | null>(null);
@@ -85,7 +87,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setMe(prof);
     const { data: mine } = await supabase.from('team_members').select('*').eq('user_id', uid).order('joined_at').limit(1);
     const m = mine?.[0];
-    if (!m) { setTeam(null); setRole(null); setReady(true); return; }
+    if (!m) { setTeam(null); setRole(null); setConversations([]); setConversationsReady(false); setReady(true); return; }
     const [{ data: t }, { data: ms }, { data: chs }] = await Promise.all([
       supabase.from('teams').select('*').eq('id', m.team_id).single(),
       supabase.from('team_members').select('*').eq('team_id', m.team_id),
@@ -109,9 +111,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [team]);
 
   const reloadConversations = useCallback(async () => {
-    if (!team || !uid) return;
+    if (!team || !uid) { setConversations([]); setConversationsReady(false); return; }
     const { data } = await supabase.from('conversations').select('*').eq('team_id', team.id).eq('user_id', uid).order('updated_at', { ascending: false });
     setConversations(data ?? []);
+    setConversationsReady(true);
   }, [team, uid]);
 
   const refreshAiStatus = useCallback(async () => {
@@ -134,8 +137,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setUnread(out);
   }, [team, uid, channels]);
 
-  useEffect(() => { if (uid) reloadTeam(); else { setTeam(null); setMe(null); } }, [uid, reloadTeam]);
-  useEffect(() => { reloadTodos(); reloadConversations(); refreshAiStatus(); }, [reloadTodos, reloadConversations, refreshAiStatus]);
+  useEffect(() => { if (uid) reloadTeam(); else { setTeam(null); setMe(null); setConversations([]); setConversationsReady(false); } }, [uid, reloadTeam]);
+  useEffect(() => { setConversationsReady(false); reloadTodos(); reloadConversations(); refreshAiStatus(); }, [reloadTodos, reloadConversations, refreshAiStatus]);
   useEffect(() => { loadUnread(); }, [loadUnread]);
   useEffect(() => {
     if (!team) return;
@@ -189,9 +192,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [uid]);
 
   const value = useMemo<AppState>(() => ({
-    ready, session, me, team, role, members, profiles, channels, conversations, todos, authors, aiStatus, unread,
+    ready, session, me, team, role, members, profiles, channels, conversations, conversationsReady, todos, authors, aiStatus, unread,
     reloadTeam, reloadTodos, reloadConversations, refreshAiStatus, setProfile: setMe, on, markRead,
-  }), [ready, session, me, team, role, members, profiles, channels, conversations, todos, authors, aiStatus, unread,
+  }), [ready, session, me, team, role, members, profiles, channels, conversations, conversationsReady, todos, authors, aiStatus, unread,
        reloadTeam, reloadTodos, reloadConversations, refreshAiStatus, on, markRead]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
