@@ -11,6 +11,8 @@ export interface MemoryOp {
   body?: string;
   tags?: string[];
   links?: string[];
+  aliases?: string[];
+  review_at?: string | null;
 }
 
 /** Modelden beklenen cevap (her sağlayıcıda aynı sözleşme) */
@@ -21,7 +23,14 @@ export interface AiResult {
   title: string | null;
 }
 
-export interface NoteLite { kind: MemoryKind; title: string; body: string; links?: string[] }
+export interface NoteLite {
+  kind: MemoryKind;
+  title: string;
+  body: string;
+  links?: string[];
+  aliases?: string[];
+  review_at?: string | null;
+}
 
 /** bridge_claim_job RPC'sinin döndürdüğü paket */
 export interface ClaimedJob {

@@ -3,6 +3,41 @@ import type { AiResult, MemoryOp, TodoSuggestion } from './types.ts';
 
 const MEMORY_KINDS = new Set(['fact', 'preference', 'decision', 'project', 'person']);
 
+/** Yalnızca YYYY-MM-DD biçiminde ve gerçek takvim tarihi olan değeri döndürür; aksi hâlde null. */
+export function isValidIsoDate(s: unknown): string | null {
+  if (typeof s !== 'string') return null;
+  const v = s.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+  const [y, m, d] = v.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (
+    Number.isNaN(dt.getTime()) ||
+    dt.getUTCFullYear() !== y ||
+    dt.getUTCMonth() !== m - 1 ||
+    dt.getUTCDate() !== d
+  ) {
+    return null;
+  }
+  return v;
+}
+
+function cleanAliases(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const val = item.trim().slice(0, 60).trim();
+    if (val.length < 3 || /[%_\\]/.test(val)) continue;
+    const key = val.toLocaleLowerCase('tr');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(val);
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+
 export function parseResult(raw: unknown): AiResult {
   const text = String(raw ?? '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
   let obj: any = null;
@@ -29,6 +64,8 @@ export function parseResult(raw: unknown): AiResult {
       body: typeof m.body === 'string' ? m.body.trim().slice(0, 4000) : undefined,
       tags: Array.isArray(m.tags) ? m.tags.filter((x: any) => typeof x === 'string').slice(0, 8) : [],
       links: Array.isArray(m.links) ? m.links.filter((x: any) => typeof x === 'string').slice(0, 12) : [],
+      aliases: cleanAliases(m.aliases),
+      review_at: isValidIsoDate(m.review_at),
     }))
     .slice(0, 5);
 
