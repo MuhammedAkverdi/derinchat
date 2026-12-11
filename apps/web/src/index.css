@@ -136,6 +136,8 @@ body {
 .dc-backdrop { animation: dc-fade 150ms ease-out; }
 @keyframes dc-slide-left { from { opacity: 0; transform: translateX(-16px) } to { opacity: 1; transform: none } }
 .dc-slide-left { animation: dc-slide-left 200ms var(--ease-out); }
+@keyframes dc-slide-right { from { opacity: 0; transform: translateX(16px) } to { opacity: 1; transform: none } }
+.dc-slide-right { animation: dc-slide-right 200ms var(--ease-out); }
 @keyframes dc-toast-in { from { opacity: 0; transform: translateY(8px) scale(.98) } to { opacity: 1; transform: none } }
 .dc-toast-in { animation: dc-toast-in 200ms var(--ease-out); }
 @keyframes dc-shimmer { from { background-position: 200% 0 } to { background-position: -200% 0 } }
@@ -158,7 +160,7 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .typing-dot, .fade-in, .dc-pop, .dc-backdrop, .dc-slide-left, .dc-toast-in, .dc-shimmer, .dc-breathe, .dc-countdown {
+  .typing-dot, .fade-in, .dc-pop, .dc-backdrop, .dc-slide-left, .dc-slide-right, .dc-toast-in, .dc-shimmer, .dc-breathe, .dc-countdown {
     animation: none !important;
   }
 }

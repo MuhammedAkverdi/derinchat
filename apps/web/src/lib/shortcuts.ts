@@ -36,11 +36,16 @@ export interface KeyEventLike {
   isComposing?: boolean;
 }
 
+export type QuickSwitchActionId = 'new-chat' | 'toggle-theme' | 'toggle-todo-panel' | 'open-help';
+
 export interface QuickSwitchItem {
   id: string;
-  kind: 'channel' | 'conversation';
+  kind: 'channel' | 'conversation' | 'action';
   label: string;
-  to: string;
+  description?: string;
+  keywords?: string[];
+  to?: string;
+  actionId?: QuickSwitchActionId;
 }
 
 export const SHORTCUTS: readonly ShortcutDef[] = [
@@ -151,5 +156,10 @@ export function formatShortcutKeys(def: ShortcutDef, isMac = isMacPlatform()): s
 export function filterQuickSwitchItems(items: readonly QuickSwitchItem[], query: string): QuickSwitchItem[] {
   const q = query.trim().toLocaleLowerCase('tr');
   if (!q) return [...items];
-  return items.filter(item => item.label.toLocaleLowerCase('tr').includes(q));
+  return items.filter(item => {
+    if (item.label.toLocaleLowerCase('tr').includes(q)) return true;
+    if (item.description?.toLocaleLowerCase('tr').includes(q)) return true;
+    if (item.keywords?.some(kw => kw.toLocaleLowerCase('tr').includes(q))) return true;
+    return false;
+  });
 }

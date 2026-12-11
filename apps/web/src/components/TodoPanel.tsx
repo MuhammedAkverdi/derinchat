@@ -16,13 +16,18 @@ export function TodoPanel({ onClose }: { onClose: () => void }) {
     <>
       <div className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-4">
         <CheckSquare className="size-4 text-brand" />
-        <h2 className="flex-1 text-[15px] font-semibold">Açık todo'lar <span className="font-normal text-muted">{open.length}</span></h2>
+        <h2 className="flex-1 text-[16px] font-semibold tracking-[-0.01em]">Açık todo'lar <span className="font-normal tabular-nums text-muted">{open.length}</span></h2>
         <IconButton label="Paneli kapat" onClick={onClose}><X className="size-4" /></IconButton>
       </div>
       <div className="flex gap-1 px-4 pt-3">
         {(['all', 'mine'] as const).map(s => (
-          <button key={s} onClick={() => setScope(s)}
-            className={cx('rounded-lg px-2.5 py-1 text-[13px] font-medium', scope === s ? 'bg-brand-soft text-brand' : 'text-muted hover:bg-surface-2')}>
+          <button
+            key={s}
+            type="button"
+            aria-pressed={scope === s}
+            onClick={() => setScope(s)}
+            className={cx('min-h-11 xl:min-h-8 rounded-lg px-3 xl:px-2.5 py-1 text-[13px] font-medium transition-colors duration-150', scope === s ? 'bg-brand-soft text-brand' : 'text-muted hover:bg-surface-2')}
+          >
             {s === 'all' ? 'Herkes' : 'Benimkiler'}
           </button>
         ))}
