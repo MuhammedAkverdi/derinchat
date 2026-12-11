@@ -15,24 +15,30 @@ Kod içinde hiçbir anahtar tutulmaz; tüm gizli bilgiler `Deno.env` üzerinden 
 
 ## Dağıtım (Lider tarafından)
 
-1. Migration'ı uygulayın:
+1. Migration'ları uygulayın:
    - `supabase/migrations/0005_push.sql`
-2. Fonksiyonu deploy edin (Database Webhook çağrısı için `--no-verify-jwt` + zorunlu `PUSH_WEBHOOK_SECRET` kullanılır):
+   - `supabase/migrations/0007_push_triggers.sql` (Dashboard webhook yerine `pg_net` + Vault tetikleyicileri)
+2. Edge Function sırrını tanımlayın (`PUSH_WEBHOOK_SECRET`) ve fonksiyonu `--no-verify-jwt` ile deploy edin:
    ```bash
+   supabase secrets set PUSH_WEBHOOK_SECRET="<rastgele-gizli-anahtar>"
    supabase functions deploy push --no-verify-jwt
    ```
+3. Supabase Vault'a iki gizli değer ekleyin (`push_webhook_secret`, yukarıdaki `PUSH_WEBHOOK_SECRET` ile birebir aynı olmalıdır):
+   ```sql
+   select vault.create_secret('https://<PROJECT_REF>.supabase.co/functions/v1/push', 'push_url');
+   select vault.create_secret('<rastgele-gizli-anahtar>', 'push_webhook_secret');
+   ```
+   Bu değerlerden biri eksikse veya `net` şeması yoksa tetikleyici sessizce atlanır ve veritabanı yazma işlemlerini bozmaz.
 
-## Database Webhook Kurulumu
+## Veritabanı Tetikleyicileri (`0007_push_triggers.sql`)
 
-Supabase Dashboard → **Database → Webhooks → Create a new hook** üzerinden aşağıdaki 3 webhook'u oluşturun.
-Hepsi aynı Edge Function URL'sine (`https://<PROJECT_REF>.supabase.co/functions/v1/push`) `POST` isteği gönderir.
-Her webhook'a zorunlu olarak `x-webhook-secret: <aynı-anahtar>` HTTP başlığını ekleyin.
+Dashboard → Database Webhooks kurmaya gerek yoktur. `private.on_push_event()` fonksiyonu ilgili olaylarda `net.http_post` ile Edge Function'a `x-webhook-secret` başlığı ve standart webhook yükü (`{type, table, schema, record, old_record}`) gönderir:
 
-| Webhook Adı | Tablo (`public`) | Olaylar | Açıklama |
+| Tetikleyici | Tablo (`public`) | Olaylar | Koşul / Açıklama |
 |---|---|---|---|
-| `push-ai-reply` | `ai_messages` | `INSERT` | `role = 'assistant'` olduğunda sohbetin sahibine (`user_id`) bildirim gönderir. |
-| `push-todo-assigned` | `todos` | `INSERT`, `UPDATE` | `assignee_id` yeni atandığında veya değiştiğinde atanan kişiye bildirim gönderir. |
-| `push-channel-mention` | `channel_messages` | `INSERT` | Mesajda `@Ad` ile etiketlenen takım üyelerine (gönderen hariç) bildirim gönderir. |
+| `push_ai_reply` | `ai_messages` | `AFTER INSERT` | Yalnızca `role = 'assistant'` olduğunda sohbetin sahibine (`user_id`) bildirim gönderir. |
+| `push_todo_assigned_insert`, `push_todo_assigned_update` | `todos` | `AFTER INSERT`, `AFTER UPDATE OF assignee_id` | Tamamlanmamış (`done = false`) todo'ya yeni `assignee_id` atandığında veya değiştiğinde bildirim gönderir. |
+| `push_channel_mention` | `channel_messages` | `AFTER INSERT` | Yalnızca `@` içeren mesajlarda etiketlenen takım üyelerine (gönderen hariç) bildirim gönderir. |
 
 ## Deep Link Yönlendirmeleri
 
