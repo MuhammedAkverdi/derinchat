@@ -7,9 +7,12 @@ import {
   parseResult,
   extractVertexText,
   isValidVertexModel,
+  isThinkingConfigError,
+  resolveThinkingLevel,
   VERTEX_DEFAULT_MODEL,
   type ClaimedJob,
   type PromptPack,
+  type VertexThinkingLevel,
 } from '../../../packages/core/src/index.ts';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -77,7 +80,12 @@ async function importPrivateKey(pem: string): Promise<CryptoKey> {
   return key;
 }
 
-function loadVertexConfig(): { sa: ServiceAccount; project: string; location: string } {
+function loadVertexConfig(): {
+  sa: ServiceAccount;
+  project: string;
+  location: string;
+  thinkingLevel: VertexThinkingLevel;
+} {
   const rawSa = Deno.env.get('VERTEX_SA_JSON')?.trim();
   if (!rawSa) throw new Error('VERTEX_SA_JSON ortam değişkeni tanımlı değil');
 
@@ -97,7 +105,13 @@ function loadVertexConfig(): { sa: ServiceAccount; project: string; location: st
   if (!GCP_ID_RE.test(project)) throw new Error('Geçersiz VERTEX_PROJECT değeri');
   if (!GCP_ID_RE.test(location)) throw new Error('Geçersiz VERTEX_LOCATION değeri');
 
-  return { sa, project, location };
+  const rawThinking = Deno.env.get('VERTEX_THINKING_LEVEL');
+  const { level: thinkingLevel, invalid: invalidThinking } = resolveThinkingLevel(rawThinking);
+  if (invalidThinking) {
+    console.warn(`Geçersiz VERTEX_THINKING_LEVEL değeri (${rawThinking}), varsayılan ${thinkingLevel} kullanılıyor`);
+  }
+
+  return { sa, project, location, thinkingLevel };
 }
 
 async function getAccessToken(sa: ServiceAccount): Promise<string> {
@@ -148,13 +162,13 @@ async function callVertex(pack: PromptPack, model: string): Promise<string> {
   if (!isValidVertexModel(model)) {
     throw new Error(`Geçersiz Vertex AI model adı: ${model}`);
   }
-  const { sa, project, location } = loadVertexConfig();
+  const { sa, project, location, thinkingLevel } = loadVertexConfig();
   const token = await getAccessToken(sa);
 
   const host = location === 'global' ? 'aiplatform.googleapis.com' : `${location}-aiplatform.googleapis.com`;
   const url = `https://${host}/v1/projects/${project}/locations/${location}/publishers/google/models/${model}:generateContent`;
 
-  const body = {
+  const makeBody = (includeThinking: boolean) => ({
     systemInstruction: {
       parts: [{ text: pack.system }],
     },
@@ -162,22 +176,36 @@ async function callVertex(pack: PromptPack, model: string): Promise<string> {
       role: m.role === 'assistant' ? 'model' : 'user',
       parts: [{ text: m.content }],
     })),
-    generationConfig: {
-      responseMimeType: 'application/json',
-    },
-  };
-
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      authorization: `Bearer ${token}`,
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(VERTEX_TIMEOUT_MS),
+    generationConfig: includeThinking
+      ? {
+        responseMimeType: 'application/json',
+        thinkingConfig: { thinkingLevel },
+      }
+      : {
+        responseMimeType: 'application/json',
+      },
   });
 
-  const text = await res.text();
+  const send = async (includeThinking: boolean) => {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(makeBody(includeThinking)),
+      signal: AbortSignal.timeout(VERTEX_TIMEOUT_MS),
+    });
+    const text = await res.text();
+    return { res, text };
+  };
+
+  let { res, text } = await send(true);
+  if (!res.ok && isThinkingConfigError(res.status, text)) {
+    console.warn(`Vertex AI modeli (${model}) thinkingConfig desteklemiyor, thinkingConfig olmadan tekrar deneniyor`);
+    ({ res, text } = await send(false));
+  }
+
   if (!res.ok) {
     if (res.status === 401) cachedToken = null;
     throw new Error(`Vertex AI hatası ${res.status}: ${text.slice(0, 300)}`);

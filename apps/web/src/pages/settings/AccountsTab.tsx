@@ -157,7 +157,7 @@ function AddAccountModal({ kind, codexReady, opencodeReady, onClose, onDone }: {
         throw new Error('Geçersiz OpenCode model kimliği (örn: google/gemini-2.5-pro).');
       }
       if (kind === 'vertex' && !isValidVertexModel((model || info!.defaultModel).trim())) {
-        throw new Error('Geçersiz Vertex AI model adı (örn: gemini-3.5-flash).');
+        throw new Error('Geçersiz Vertex AI model adı (örn: gemini-3.8-flash).');
       }
       await addAccount(team!.id, { kind: kind!, label, model, base_url: url, secret });
       onDone();
@@ -187,7 +187,7 @@ function AddAccountModal({ kind, codexReady, opencodeReady, onClose, onDone }: {
           </div>
         )}
         <Field label="Görünen ad"><Input value={label} onChange={e => setLabel(e.target.value)} maxLength={60} /></Field>
-        {kind !== 'demo' && <Field label="Model" hint={kind === 'codex' ? 'Boş bırakırsan Codex\'in varsayılan modeli kullanılır.' : kind === 'opencode' ? 'Örn: google/gemini-2.5-pro' : kind === 'vertex' ? "Örn. gemini-3.5-flash (Model Garden'daki model kimliği)" : undefined}><Input value={model} onChange={e => setModel(e.target.value)} className="font-mono text-[13px]" /></Field>}
+        {kind !== 'demo' && <Field label="Model" hint={kind === 'codex' ? 'Boş bırakırsan Codex\'in varsayılan modeli kullanılır.' : kind === 'opencode' ? 'Örn: google/gemini-2.5-pro' : kind === 'vertex' ? "Örn. gemini-3.8-flash (Model Garden'daki model kimliği)" : undefined}><Input value={model} onChange={e => setModel(e.target.value)} className="font-mono text-[13px]" /></Field>}
         {(kind === 'ollama' || kind === 'openai' || kind === 'gemini') && <Field label="Adres (base URL)"><Input value={url} onChange={e => setUrl(e.target.value)} className="font-mono text-[13px]" /></Field>}
         {info.connect === 'key' && (
           <Field label="API anahtarı" hint="Tarayıcında köprünün açık anahtarıyla şifrelenir; düz hali hiçbir yere kaydedilmez ve bir daha gösterilmez.">

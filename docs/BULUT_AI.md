@@ -23,6 +23,7 @@ Bulut AI etkinleştirildiğinde DerinAI 7/24 sunucusuz çalışır; kaptanın bi
      VERTEX_SA_JSON='{"type":"service_account",...}'
    ```
    > `VERTEX_LOCATION` varsayılanı `global`'dır (`global` konumda Google veriyi AB dışında da işleyebilir; yeni Gemini modelleri `global` uç noktasında sunulur).
+   > İsteğe bağlı `VERTEX_THINKING_LEVEL` gizli ayarı ile düşünme seviyesi belirlenebilir (`LOW`, `MEDIUM`, `HIGH`; varsayılan `MEDIUM`). Geçersiz değer girilirse uyarı loglanır ve `MEDIUM` kullanılır; `thinkingConfig` desteklemeyen eski modellerde istek otomatik olarak düşünme ayarı olmadan bir kez tekrar denenir.
 
 ## 3. Supabase Vault değerleri
 Veritabanı tetikleyicisinin (`ai_job_cloud_dispatch`) fonksiyonu çağırabilmesi için Supabase SQL Editor'de Vault'a iki değer ekle:
@@ -41,9 +42,9 @@ select vault.create_secret(
 > Bu iki değer tanımlı değilse tetikleyici sessizce hiçbir şey yapmaz; iş kuyrukta kalır ve 60 saniye sonra köprü tarafından alınabilir.
 
 ## 4. DerinChat ayarları
-1. Web arayüzünde **Ayarlar → AI hesapları → Gemini – Google Cloud Vertex AI (bulut, 7/24)** seçip ekle (API anahtarı istenmez; varsayılan model `gemini-3.5-flash`; Model Garden'daki başka bir Gemini model kimliği de girilebilir).
+1. Web arayüzünde **Ayarlar → AI hesapları → Gemini – Google Cloud Vertex AI (bulut, 7/24)** seçip ekle (API anahtarı istenmez; varsayılan model `gemini-3.8-flash`; Model Garden'daki başka bir Gemini model kimliği de girilebilir).
 2. Hesabı **Ana AI yap**.
 3. İsteğe bağlı: köprüdeki bir hesabı (örn. ChatGPT / Codex) **Yedek yap**; Vertex AI hata verirse iş otomatik olarak köprüye devredilir.
 
 ## 5. Maliyet koruması (önerilir)
-Google Cloud Console → **Billing → Budgets & alerts** bölümünden aylık bir bütçe sınırı (örn. $20 / %50-%90-%100 e-posta uyarısı) oluşturun. `gemini-3.5-flash` düşük maliyetlidir; beklenmedik kullanım artışlarını erken fark etmek için uyarı önemlidir.
+Google Cloud Console → **Billing → Budgets & alerts** bölümünden aylık bir bütçe sınırı (örn. $20 / %50-%90-%100 e-posta uyarısı) oluşturun. `gemini-3.8-flash` düşük maliyetlidir; beklenmedik kullanım artışlarını erken fark etmek için uyarı önemlidir.

@@ -1,4 +1,27 @@
-// Google Cloud Vertex AI (Gemini) yanıt gövdesinden metin çıkarma (saf fonksiyon, ağ çağrısı yok).
+// Google Cloud Vertex AI (Gemini) yardımcıları (saf fonksiyonlar, ağ çağrısı yok).
+
+export type VertexThinkingLevel = 'LOW' | 'MEDIUM' | 'HIGH';
+export const VERTEX_DEFAULT_THINKING_LEVEL: VertexThinkingLevel = 'MEDIUM';
+const VALID_THINKING_LEVELS = new Set<string>(['LOW', 'MEDIUM', 'HIGH']);
+
+export function resolveThinkingLevel(raw: string | undefined | null): {
+  level: VertexThinkingLevel;
+  invalid: boolean;
+} {
+  const trimmed = typeof raw === 'string' ? raw.trim() : '';
+  if (!trimmed) {
+    return { level: VERTEX_DEFAULT_THINKING_LEVEL, invalid: false };
+  }
+  const upper = trimmed.toUpperCase();
+  if (VALID_THINKING_LEVELS.has(upper)) {
+    return { level: upper as VertexThinkingLevel, invalid: false };
+  }
+  return { level: VERTEX_DEFAULT_THINKING_LEVEL, invalid: true };
+}
+
+export function isThinkingConfigError(status: number, errorText: string): boolean {
+  return status === 400 && /thinking(?:level)?/i.test(errorText);
+}
 
 const BLOCKED_FINISH_REASONS = new Set([
   'SAFETY',

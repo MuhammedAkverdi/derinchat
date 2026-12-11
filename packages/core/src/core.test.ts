@@ -4,7 +4,7 @@ import { parseResult } from './parse.ts';
 import { alternate, buildPrompt, buildFlatPrompt } from './prompt.ts';
 import { generateBridgeKeys, encryptSecret, decryptSecret } from './crypto.ts';
 import { accountInfo, isValidOpenCodeModel, isValidVertexModel, VERTEX_DEFAULT_MODEL } from './accounts.ts';
-import { extractVertexText } from './vertex.ts';
+import { extractVertexText, isThinkingConfigError, resolveThinkingLevel } from './vertex.ts';
 import type { ClaimedJob } from './types.ts';
 
 test('parseResult: geçerli JSON', () => {
@@ -71,15 +71,37 @@ test('opencode hesap türü ve model kimliği doğrulama', () => {
 test('vertex hesap türü ve model adı doğrulama', () => {
   const info = accountInfo('vertex');
   assert.equal(info.connect, 'cloud');
-  assert.equal(VERTEX_DEFAULT_MODEL, 'gemini-3.5-flash');
-  assert.equal(info.defaultModel, 'gemini-3.5-flash');
+  assert.equal(VERTEX_DEFAULT_MODEL, 'gemini-3.8-flash');
+  assert.equal(info.defaultModel, 'gemini-3.8-flash');
   assert.ok(isValidVertexModel(info.defaultModel));
-  for (const ok of ['gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash-001', 'gemini-2.5-flash-lite-preview-06-17', 'gemini_2.5']) {
+  for (const ok of ['gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash-001', 'gemini-2.5-flash-lite-preview-06-17', 'gemini_2.5']) {
     assert.equal(isValidVertexModel(ok), true, ok);
   }
   for (const bad of ['', '   ', 'google/gemini-2.5-flash', '../evil', 'a..b', 'gemini-2.5?x=1', 'gemini 2.5', 'GEMINI-2.5', '-leading', 'a'.repeat(101)]) {
     assert.equal(isValidVertexModel(bad), false, bad);
   }
+});
+
+test('resolveThinkingLevel: geçerli, küçük harf, geçersiz ve boş değerler', () => {
+  assert.deepEqual(resolveThinkingLevel('LOW'), { level: 'LOW', invalid: false });
+  assert.deepEqual(resolveThinkingLevel('MEDIUM'), { level: 'MEDIUM', invalid: false });
+  assert.deepEqual(resolveThinkingLevel('HIGH'), { level: 'HIGH', invalid: false });
+  assert.deepEqual(resolveThinkingLevel('low'), { level: 'LOW', invalid: false });
+  assert.deepEqual(resolveThinkingLevel(' medium '), { level: 'MEDIUM', invalid: false });
+  assert.deepEqual(resolveThinkingLevel('High'), { level: 'HIGH', invalid: false });
+  assert.deepEqual(resolveThinkingLevel(undefined), { level: 'MEDIUM', invalid: false });
+  assert.deepEqual(resolveThinkingLevel(null), { level: 'MEDIUM', invalid: false });
+  assert.deepEqual(resolveThinkingLevel(''), { level: 'MEDIUM', invalid: false });
+  assert.deepEqual(resolveThinkingLevel('   '), { level: 'MEDIUM', invalid: false });
+  assert.deepEqual(resolveThinkingLevel('MINIMAL'), { level: 'MEDIUM', invalid: true });
+  assert.deepEqual(resolveThinkingLevel('off'), { level: 'MEDIUM', invalid: true });
+});
+
+test('isThinkingConfigError: yalnızca 400 ve thinking/thinkingLevel içeren hatalar', () => {
+  assert.equal(isThinkingConfigError(400, 'Unknown name "thinkingLevel" at generationConfig.thinkingConfig'), true);
+  assert.equal(isThinkingConfigError(400, 'Thinking is not supported for this model'), true);
+  assert.equal(isThinkingConfigError(400, 'Invalid argument: contents is empty'), false);
+  assert.equal(isThinkingConfigError(500, 'thinkingLevel error'), false);
 });
 
 test('extractVertexText: geçerli, çok parçalı, düşünce parçalı, boş ve engellenmiş yanıtlar', () => {
