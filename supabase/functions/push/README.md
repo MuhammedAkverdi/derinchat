@@ -5,7 +5,7 @@ Expo Push API (`https://exp.host/--/api/v2/push/send`) üzerinden mobil cihazlar
 ## Ortam Değişkenleri
 
 Supabase Edge Functions otomatik olarak `SUPABASE_URL` ve `SUPABASE_SERVICE_ROLE_KEY` değişkenlerini sağlar.
-İsteğe bağlı olarak webhook doğrulaması için bir gizli anahtar tanımlanabilir:
+Webhook doğrulaması için `PUSH_WEBHOOK_SECRET` tanımlanması **zorunludur** (tanımlı değilse fonksiyon `500` döner ve bildirim göndermez; `x-webhook-secret` başlığı eksik veya yanlışsa `401` döner):
 
 ```bash
 supabase secrets set PUSH_WEBHOOK_SECRET="<rastgele-gizli-anahtar>"
@@ -17,7 +17,7 @@ Kod içinde hiçbir anahtar tutulmaz; tüm gizli bilgiler `Deno.env` üzerinden 
 
 1. Migration'ı uygulayın:
    - `supabase/migrations/0005_push.sql`
-2. Fonksiyonu deploy edin (Database Webhook çağrısı için `--no-verify-jwt` + `PUSH_WEBHOOK_SECRET` önerilir):
+2. Fonksiyonu deploy edin (Database Webhook çağrısı için `--no-verify-jwt` + zorunlu `PUSH_WEBHOOK_SECRET` kullanılır):
    ```bash
    supabase functions deploy push --no-verify-jwt
    ```
@@ -26,7 +26,7 @@ Kod içinde hiçbir anahtar tutulmaz; tüm gizli bilgiler `Deno.env` üzerinden 
 
 Supabase Dashboard → **Database → Webhooks → Create a new hook** üzerinden aşağıdaki 3 webhook'u oluşturun.
 Hepsi aynı Edge Function URL'sine (`https://<PROJECT_REF>.supabase.co/functions/v1/push`) `POST` isteği gönderir.
-`PUSH_WEBHOOK_SECRET` tanımladıysanız her webhook'a `x-webhook-secret: <aynı-anahtar>` HTTP başlığını ekleyin.
+Her webhook'a zorunlu olarak `x-webhook-secret: <aynı-anahtar>` HTTP başlığını ekleyin.
 
 | Webhook Adı | Tablo (`public`) | Olaylar | Açıklama |
 |---|---|---|---|

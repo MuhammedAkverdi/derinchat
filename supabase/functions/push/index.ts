@@ -56,9 +56,25 @@ async function sbGet<T>(supabaseUrl: string, serviceKey: string, path: string): 
   return (await res.json()) as T[];
 }
 
+async function constantTimeEqual(a: string, b: string): Promise<boolean> {
+  const enc = new TextEncoder();
+  const [ha, hb] = await Promise.all([
+    crypto.subtle.digest('SHA-256', enc.encode(a)),
+    crypto.subtle.digest('SHA-256', enc.encode(b)),
+  ]);
+  const ba = new Uint8Array(ha);
+  const bb = new Uint8Array(hb);
+  let diff = 0;
+  for (let i = 0; i < ba.length; i++) {
+    diff |= ba[i] ^ bb[i];
+  }
+  return diff === 0;
+}
+
 async function sbDeleteTokens(supabaseUrl: string, serviceKey: string, tokens: string[]): Promise<void> {
-  if (!tokens.length) return;
-  const list = tokens.map(t => `"${t.replace(/"/g, '\\"')}"`).join(',');
+  const uniqueTokens = [...new Set(tokens.filter(Boolean))];
+  if (!uniqueTokens.length) return;
+  const list = uniqueTokens.map(t => `"${t.replace(/"/g, '\\"')}"`).join(',');
   await fetch(`${supabaseUrl}/rest/v1/push_tokens?token=in.(${encodeURIComponent(list)})`, {
     method: 'DELETE',
     headers: {
@@ -71,12 +87,20 @@ async function sbDeleteTokens(supabaseUrl: string, serviceKey: string, tokens: s
 async function fetchTokensForUsers(supabaseUrl: string, serviceKey: string, userIds: string[]): Promise<string[]> {
   const unique = [...new Set(userIds.filter(Boolean))];
   if (!unique.length) return [];
-  const rows = await sbGet<{ token: string }>(
+  const allowedUsers = new Set(unique);
+  const rows = await sbGet<{ user_id: string; token: string }>(
     supabaseUrl,
     serviceKey,
-    `push_tokens?select=token&user_id=in.(${unique.join(',')})`,
+    `push_tokens?select=user_id,token&user_id=in.(${unique.map(encodeURIComponent).join(',')})`,
   );
-  return [...new Set(rows.map(r => r.token).filter(t => t.startsWith('ExponentPushToken[') || t.startsWith('ExpoPushToken[')))];
+  return [
+    ...new Set(
+      rows
+        .filter(r => allowedUsers.has(r.user_id))
+        .map(r => r.token)
+        .filter(t => t.startsWith('ExponentPushToken[') || t.startsWith('ExpoPushToken[')),
+    ),
+  ];
 }
 
 function findMentionedUserIds(
@@ -154,11 +178,12 @@ Deno.serve(async (req: Request) => {
   }
 
   const webhookSecret = Deno.env.get('PUSH_WEBHOOK_SECRET');
-  if (webhookSecret) {
-    const got = req.headers.get('x-webhook-secret');
-    if (got !== webhookSecret) {
-      return json({ error: 'Unauthorized' }, 401);
-    }
+  if (!webhookSecret) {
+    return json({ error: 'Missing PUSH_WEBHOOK_SECRET environment variable' }, 500);
+  }
+  const got = req.headers.get('x-webhook-secret');
+  if (!got || !(await constantTimeEqual(got, webhookSecret))) {
+    return json({ error: 'Unauthorized' }, 401);
   }
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
