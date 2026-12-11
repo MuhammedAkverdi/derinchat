@@ -19,7 +19,7 @@ export function TodoPanel({ onClose }: { onClose: () => void }) {
         <h2 className="flex-1 text-[16px] font-semibold tracking-[-0.01em]">Açık todo'lar <span className="font-normal tabular-nums text-muted">{open.length}</span></h2>
         <IconButton label="Paneli kapat" onClick={onClose}><X className="size-4" /></IconButton>
       </div>
-      <div className="flex gap-1 px-4 pt-3">
+      <div className="flex gap-1 px-4 pt-3" role="group" aria-label="Panel kapsamı">
         {(['all', 'mine'] as const).map(s => (
           <button
             key={s}
@@ -33,11 +33,16 @@ export function TodoPanel({ onClose }: { onClose: () => void }) {
         ))}
       </div>
       <div className="scroll-thin flex-1 overflow-y-auto px-4 py-3">
-        <AddTodo />
+        <AddTodo compact />
         <ul className="mt-3 space-y-2">{open.map(t => <TodoItem key={t.id} todo={t} compact />)}</ul>
-        {!open.length && <p className="mt-8 text-center text-sm text-muted">Açık todo yok.</p>}
+        {!open.length && (
+          <div className="fade-in mt-8 px-2 text-center">
+            <p className="text-sm font-medium text-ink">Açık todo yok</p>
+            <p className="mt-1 text-xs text-muted">Sohbette @derinai ile veya yukarıdan ekleyebilirsin.</p>
+          </div>
+        )}
       </div>
-      <Link to="/todo" className="border-t border-line px-4 py-3 text-center text-[13px] font-medium text-brand hover:bg-surface-2">Tüm todo'ları aç</Link>
+      <Link to="/todo" className="inline-flex min-h-11 items-center justify-center border-t border-line px-4 text-[13px] font-medium text-brand transition-colors hover:bg-surface-2">Tüm todo'ları aç</Link>
     </>
   );
 }

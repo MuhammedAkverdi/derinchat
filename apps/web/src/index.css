@@ -22,6 +22,7 @@
   --brand-soft: #e8f0ff;
   --ai: #eef4ff;
   --ok: #166534;
+  --ok-solid: #16a34a;
   --ok-soft: #e7f6ec;
   --warn: #b45309;
   --warn-soft: #fdf3e2;
@@ -50,6 +51,7 @@
   --brand-soft: #16284d;
   --ai: #121f3a;
   --ok: #4ade80;
+  --ok-solid: #16a34a;
   --ok-soft: #0f2a1b;
   --warn: #fbbf24;
   --warn-soft: #2b2110;
@@ -80,6 +82,7 @@
   --color-brand-soft: var(--brand-soft);
   --color-ai: var(--ai);
   --color-ok: var(--ok);
+  --color-ok-solid: var(--ok-solid);
   --color-ok-soft: var(--ok-soft);
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
@@ -153,6 +156,8 @@ body {
 .dc-breathe { animation: dc-breathe 2.2s ease-in-out infinite; }
 @keyframes dc-countdown { from { transform: scaleX(1) } to { transform: scaleX(0) } }
 .dc-countdown { animation: dc-countdown 3s linear forwards; transform-origin: left; }
+@keyframes dc-check-pop { 0% { transform: scale(.65) } 60% { transform: scale(1.12) } 100% { transform: scale(1) } }
+.dc-check-pop { animation: dc-check-pop 220ms var(--ease-out); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -160,7 +165,7 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .typing-dot, .fade-in, .dc-pop, .dc-backdrop, .dc-slide-left, .dc-slide-right, .dc-toast-in, .dc-shimmer, .dc-breathe, .dc-countdown {
+  .typing-dot, .fade-in, .dc-pop, .dc-backdrop, .dc-slide-left, .dc-slide-right, .dc-toast-in, .dc-shimmer, .dc-breathe, .dc-countdown, .dc-check-pop {
     animation: none !important;
   }
 }
