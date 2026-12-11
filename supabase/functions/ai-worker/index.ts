@@ -5,8 +5,10 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import {
   buildPrompt,
   buildSummaryPrompt,
+  buildDreamPrompt,
   shouldRefreshSummary,
   parseResult,
+  parseDreamResult,
   extractVertexText,
   isValidVertexModel,
   isThinkingConfigError,
@@ -20,6 +22,7 @@ import {
   formatPgVector,
   buildNoteEmbeddingText,
   type ClaimedJob,
+  type DreamClaimedReview,
   type NoteLite,
   type PromptPack,
   type VertexEmbedTaskType,
@@ -520,6 +523,119 @@ async function processJob(supabaseUrl: string, serviceRoleKey: string, jobId: st
   }
 }
 
+async function processDreamReview(
+  supabaseUrl: string,
+  serviceRoleKey: string,
+  reviewId: string,
+): Promise<void> {
+  const db = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  const { data: claimedRaw, error: claimErr } = await db.rpc('cloud_claim_memory_review', {
+    rev: reviewId,
+  });
+  if (claimErr) {
+    console.error('ai-worker dream claim failed:', claimErr.message);
+    return;
+  }
+  if (!claimedRaw) {
+    return;
+  }
+
+  const claimed = claimedRaw as DreamClaimedReview;
+  const { data: acc } = await db
+    .from('ai_accounts')
+    .select('id, label, model')
+    .eq('team_id', claimed.review.team_id)
+    .eq('is_main', true)
+    .eq('kind', 'vertex')
+    .maybeSingle();
+
+  const providerLabel = acc?.label || 'Vertex AI';
+  const model = acc?.model?.trim() || VERTEX_DEFAULT_MODEL;
+
+  try {
+    if (claimed.notes.length === 0 && claimed.open_todos.length === 0) {
+      const { error: emptyErr } = await db.rpc('cloud_complete_memory_review', {
+        rev: reviewId,
+        payload: {
+          error: false,
+          provider: providerLabel,
+          summary: 'İncelenecek ortak not veya açık görev bulunamadı.',
+          items: [],
+        },
+      });
+      if (emptyErr) throw new Error(`Tarama sonucu yazılamadı: ${emptyErr.message}`);
+      return;
+    }
+
+    const pack = buildDreamPrompt(claimed);
+    const raw = await callVertex(pack, model, { jsonMode: true });
+    const allowedNoteIds = new Set(pack.includedNoteIds);
+    const parsed = parseDreamResult(raw, allowedNoteIds);
+
+    const { error: compErr } = await db.rpc('cloud_complete_memory_review', {
+      rev: reviewId,
+      payload: {
+        ...parsed,
+        provider: providerLabel,
+        error: false,
+      },
+    });
+    if (compErr) throw new Error(`Tarama sonucu yazılamadı: ${compErr.message}`);
+
+    if (acc?.id) {
+      await db.from('ai_accounts').update({ last_error: null }).eq('id', acc.id);
+    }
+  } catch (e: unknown) {
+    const errMsg = e instanceof Error ? e.message : String(e);
+    console.error('ai-worker dream failed:', errMsg);
+    if (acc?.id) {
+      try {
+        await db.from('ai_accounts').update({ last_error: errMsg.slice(0, 500) }).eq('id', acc.id);
+      } catch (accErr) {
+        console.warn('ai-worker dream last_error update failed:', accErr instanceof Error ? accErr.message : String(accErr));
+      }
+    }
+
+    try {
+      const { error: errComp } = await db.rpc('cloud_complete_memory_review', {
+        rev: reviewId,
+        payload: {
+          error: true,
+          error_message: errMsg.slice(0, 500),
+          provider: providerLabel,
+        },
+      });
+      if (errComp) {
+        console.error('ai-worker dream error completion failed:', errComp.message);
+      }
+    } catch (reportErr) {
+      console.error(
+        'ai-worker dream error completion threw:',
+        reportErr instanceof Error ? reportErr.message : String(reportErr),
+      );
+    }
+  }
+}
+
+function getSupabaseCredentials(): { supabaseUrl: string; serviceRoleKey: string } | null {
+  const supabaseUrl = Deno.env.get('SUPABASE_URL')?.trim();
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')?.trim();
+  if (!supabaseUrl || !serviceRoleKey) return null;
+  return { supabaseUrl, serviceRoleKey };
+}
+
+async function dispatchBackground(work: Promise<unknown>): Promise<void> {
+  const edgeRuntime = (globalThis as unknown as { EdgeRuntime?: EdgeRuntimeLike }).EdgeRuntime;
+  if (typeof edgeRuntime?.waitUntil === 'function') {
+    edgeRuntime.waitUntil(work);
+  } else {
+    await work;
+  }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') {
     return jsonResponse({ error: 'Method not allowed' }, 405);
@@ -536,13 +652,13 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: 'Unauthorized' }, 401);
   }
 
-  let body: { action?: unknown; team_id?: unknown; limit?: unknown; job_id?: unknown };
+  let body: { action?: unknown; team_id?: unknown; limit?: unknown; job_id?: unknown; review_id?: unknown };
   try {
     const parsed = await req.json();
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return jsonResponse({ error: 'Invalid JSON body' }, 400);
     }
-    body = parsed as { action?: unknown; team_id?: unknown; limit?: unknown; job_id?: unknown };
+    body = parsed as { action?: unknown; team_id?: unknown; limit?: unknown; job_id?: unknown; review_id?: unknown };
   } catch {
     return jsonResponse({ error: 'Invalid JSON body' }, 400);
   }
@@ -564,13 +680,12 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')?.trim();
-    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')?.trim();
-    if (!supabaseUrl || !serviceRoleKey) {
+    const creds = getSupabaseCredentials();
+    if (!creds) {
       return jsonResponse({ error: 'Supabase credentials not configured' }, 500);
     }
 
-    const db = createClient(supabaseUrl, serviceRoleKey, {
+    const db = createClient(creds.supabaseUrl, creds.serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     try {
@@ -583,27 +698,39 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  if (body.action === 'dream') {
+    const reviewId = typeof body.review_id === 'string' ? body.review_id.trim() : '';
+    if (!UUID_RE.test(reviewId)) {
+      return jsonResponse({ error: 'Invalid review_id' }, 400);
+    }
+
+    const creds = getSupabaseCredentials();
+    if (!creds) {
+      return jsonResponse({ error: 'Supabase credentials not configured' }, 500);
+    }
+
+    const work = processDreamReview(creds.supabaseUrl, creds.serviceRoleKey, reviewId).catch((e: unknown) => {
+      console.error('ai-worker dream unexpected error:', e instanceof Error ? e.message : String(e));
+    });
+    await dispatchBackground(work);
+
+    return jsonResponse({ ok: true, accepted: true, action: 'dream', review_id: reviewId }, 202);
+  }
+
   const jobId = typeof body.job_id === 'string' ? body.job_id.trim() : '';
   if (!UUID_RE.test(jobId)) {
     return jsonResponse({ error: 'Invalid job_id' }, 400);
   }
 
-  const supabaseUrl = Deno.env.get('SUPABASE_URL')?.trim();
-  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')?.trim();
-  if (!supabaseUrl || !serviceRoleKey) {
+  const creds = getSupabaseCredentials();
+  if (!creds) {
     return jsonResponse({ error: 'Supabase credentials not configured' }, 500);
   }
 
-  const work = processJob(supabaseUrl, serviceRoleKey, jobId).catch((e: unknown) => {
+  const work = processJob(creds.supabaseUrl, creds.serviceRoleKey, jobId).catch((e: unknown) => {
     console.error('ai-worker unexpected error:', e instanceof Error ? e.message : String(e));
   });
-
-  const edgeRuntime = (globalThis as unknown as { EdgeRuntime?: EdgeRuntimeLike }).EdgeRuntime;
-  if (typeof edgeRuntime?.waitUntil === 'function') {
-    edgeRuntime.waitUntil(work);
-  } else {
-    await work;
-  }
+  await dispatchBackground(work);
 
   return jsonResponse({ ok: true, accepted: true, job_id: jobId }, 202);
 });

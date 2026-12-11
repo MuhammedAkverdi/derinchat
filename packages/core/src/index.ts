@@ -6,3 +6,4 @@ export * from './accounts.ts';
 export * from './vertex.ts';
 export * from './env.ts';
 export * from './retrieval.ts';
+export * from './dream.ts';

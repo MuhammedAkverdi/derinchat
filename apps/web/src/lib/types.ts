@@ -20,3 +20,41 @@ export interface Bridge { id: string; team_id: string; name: string; public_key:
 export interface AiAccount { id: string; team_id: string; kind: AccountKind; label: string; model: string; base_url: string | null; secret_enc: string | null; key_hint: string | null; is_main: boolean; is_fallback: boolean; last_error: string | null; created_at: string }
 export interface MemoryNote { id: string; team_id: string; user_id: string | null; kind: MemoryKind; title: string; body: string; tags: string[]; links: string[]; aliases?: string[]; review_at?: string | null; status: string; updated_at: string; created_at: string }
 export interface AiStatus { online: boolean; last_seen: string | null; main: { label: string; kind: AccountKind; model: string } | null }
+
+export type MemoryReviewStatus = 'queued' | 'running' | 'done' | 'error';
+export type MemoryReviewAction = 'merge' | 'update' | 'archive' | 'review_clear' | 'add_todo';
+export type MemoryReviewItemStatus = 'pending' | 'applied' | 'dismissed';
+
+export interface MemoryReview {
+  id: string;
+  team_id: string;
+  requested_by: string;
+  status: MemoryReviewStatus;
+  summary: string | null;
+  error: string | null;
+  provider: string | null;
+  note_count: number;
+  todo_count: number;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface MemoryReviewItem {
+  id: string;
+  review_id: string;
+  team_id: string;
+  action: MemoryReviewAction;
+  status: MemoryReviewItemStatus;
+  reason: string;
+  target_note_id: string | null;
+  secondary_note_ids: string[];
+  proposed_kind: string | null;
+  proposed_title: string | null;
+  proposed_body: string | null;
+  proposed_tags: string[];
+  proposed_aliases: string[];
+  proposed_review_at: string | null;
+  proposed_todo_text: string | null;
+  created_at: string;
+}

@@ -4,8 +4,8 @@ Amaç: Ana AI istenen an değiştirilebilsin (ChatGPT, Claude, Gemini, OpenRoute
 Bu yüzden hafıza modelde değil Supabase'de (Postgres) durur. Her AI çağrısından önce küçük bir
 **bağlam paketi** hazırlanır ve modele verilir. Kod: `supabase/migrations/0002_bridge.sql` (`bridge_claim_job`,
 `bridge_complete_job`, `private.memory_write`), `supabase/migrations/0008_memory_v2.sql`,
-`supabase/migrations/0009_memory_embeddings.sql`, `packages/core/src/prompt.ts`,
-`packages/core/src/retrieval.ts`, `supabase/functions/ai-worker/index.ts`, `services/bridge/src/vault.ts`.
+`supabase/migrations/0009_memory_embeddings.sql`, `supabase/migrations/0010_memory_dream.sql`, `packages/core/src/prompt.ts`,
+`packages/core/src/retrieval.ts`, `packages/core/src/dream.ts`, `supabase/functions/ai-worker/index.ts`, `services/bridge/src/vault.ts`.
 
 ## Nereden ders alındı
 
@@ -44,6 +44,15 @@ Kelime eşleşmesi olmasa bile ilgili notları bulabilmek için metin araması v
 - **Reciprocal Rank Fusion (`RRF_K = 60`)**: Ağırlıklı Türkçe tam metin araması ile vektör aramasından gelen sonuçlar `RRF_K = 60` sabitiyle birleştirilip sıralanır.
 - **Abstain eşiği (`0.55`)**: Cosine benzerliği **`0.55`** eşiğinin altında kalan zayıf vektör eşleşmeleri elenir; ilgisiz notların bağlamı kirletmesi önlenir.
 - **Otomatik vektörleme ve `backfill`**: Normal sohbetlerde yeni eklenen veya güncellenen notlar arka planda otomatik olarak vektörlenir. Eski notlar için `ai-worker` üzerinden `backfill` çalıştırılabilir.
+
+## "Rüya" (Onaylı Hafıza & Todo Bakımı)
+
+Zamanla biriken ortak hafıza notlarını ve açık görevleri düzenlemek için kaptana özel onaylı bir bakım akışı eklendi
+(`supabase/migrations/0010_memory_dream.sql`, `packages/core/src/dream.ts`, `apps/web/src/pages/settings/MemoryTab.tsx`):
+
+- **Tetikleme**: Kaptan **Ayarlar → Hafıza → Hafızayı Gözden Geçir (Rüya)** butonuna tıkladığında `start_memory_review` RPC'si ile bir inceleme kaydı (`memory_reviews`) kuyruğa alınır ve arka planda DerinAI tarafından işlenir.
+- **Kapsam ve mahremiyet sınırı**: Yalnızca takımın ortak notları (`user_id is null`) ve açık görevleri incelenir. Üyelerin kişisel tercihleri (`preference`), kişisel sohbet özetleri (`summary`) ve `core` (çekirdek) notlar asla hedef alınmaz.
+- **Onaylı uygulama**: AI tek başına hiçbir notu silmez, birleştirmez veya değiştirmez; yalnızca `memory_review_items` tablosuna öneriler (`merge`, `update`, `archive`, `review_clear`, `add_todo`) yazar. Her öneri kaptan tarafından **Uygula** (`apply_memory_review_item`) veya **Yoksay** (`dismiss_memory_review_item`) ile onaylanarak uygulanır.
 
 ## Kurallar
 
