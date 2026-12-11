@@ -3,7 +3,7 @@ import { CheckCircle2 } from 'lucide-react';
 
 export const Logo = ({ light, size = 28 }: { light?: boolean; size?: number }) => (
   <span className="inline-flex items-center gap-2.5">
-    <img src="/favicon.svg" width={size} height={size} alt="" />
+    <img src="/derinmavi-emblem.png" width={size} height={size} alt="" className="shrink-0 object-contain" />
     <span className={`text-[17px] font-bold tracking-tight ${light ? 'text-white' : 'text-ink'}`}>Derin<span className={light ? 'text-[#8fb2ff]' : 'text-brand'}>Chat</span></span>
   </span>
 );
