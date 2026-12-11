@@ -50,6 +50,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const listeners = useRef(new Map<string, Set<Listener>>());
   const activeChannel = useRef<string | null>(null);
   const uid = session?.user.id;
+  const oauthFullName = typeof session?.user.user_metadata?.full_name === 'string'
+    ? session.user.user_metadata.full_name.trim().slice(0, 60)
+    : '';
 
   // Oturum
   useEffect(() => {
@@ -60,7 +63,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const reloadTeam = useCallback(async () => {
     if (!uid) return;
-    const { data: prof } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle();
+    let { data: prof } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle();
+    if (oauthFullName && (!prof || !prof.display_name?.trim())) {
+      if (prof) {
+        const { data: updated } = await supabase
+          .from('profiles')
+          .update({ display_name: oauthFullName })
+          .eq('id', uid)
+          .select()
+          .maybeSingle();
+        prof = updated ?? { ...prof, display_name: oauthFullName };
+      } else {
+        const { data: created } = await supabase
+          .from('profiles')
+          .upsert({ id: uid, display_name: oauthFullName })
+          .select()
+          .maybeSingle();
+        if (created) prof = created;
+      }
+    }
     setMe(prof);
     const { data: mine } = await supabase.from('team_members').select('*').eq('user_id', uid).order('joined_at').limit(1);
     const m = mine?.[0];
@@ -75,7 +96,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setTeam(t); setRole(m.role); setMembers(ms ?? []); setChannels(chs ?? []);
     setProfiles(Object.fromEntries((ps ?? []).map(p => [p.id, p])));
     setReady(true);
-  }, [uid]);
+  }, [uid, oauthFullName]);
 
   const reloadTodos = useCallback(async () => {
     if (!team) return;

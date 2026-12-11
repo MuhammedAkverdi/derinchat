@@ -1,11 +1,12 @@
 // Uygulama iskeleti: sol menü, sayfa, isteğe bağlı sağ todo paneli
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Sparkles, Hash, CheckSquare, Settings, Plus, Menu as MenuIcon, PanelRightOpen, PanelRightClose, LogOut, Moon, Sun, Monitor, MessageSquare, X } from 'lucide-react';
+import { Sparkles, Hash, CheckSquare, Settings, Plus, Menu as MenuIcon, PanelRightOpen, PanelRightClose, LogOut, Moon, Sun, Monitor, MessageSquare, Search, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useApp } from '../state/app';
 import { cx } from '../lib/format';
-import { Avatar, IconButton, Menu, MenuItem } from './ui';
+import { SHORTCUTS, filterQuickSwitchItems, formatShortcutKeys, matchShortcut, type QuickSwitchItem } from '../lib/shortcuts';
+import { Avatar, IconButton, Menu, MenuItem, Modal } from './ui';
 import { Logo } from './Brand';
 import { TodoPanel } from './TodoPanel';
 import { NewChannelModal } from './NewChannelModal';
@@ -17,12 +18,38 @@ export const useShell = () => useContext(ShellCtx);
 const readPanel = () => { try { return localStorage.getItem('dc-todo-panel') === '1'; } catch { return false; } };
 
 export function AppShell() {
+  const { channels } = useApp();
   const [panelOpen, setPanelOpen] = useState(readPanel);
   const [navOpen, setNavOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const loc = useLocation();
+  const nav = useNavigate();
   useEffect(() => setNavOpen(false), [loc.pathname]);
-  const togglePanel = () => setPanelOpen(o => { try { localStorage.setItem('dc-todo-panel', o ? '0' : '1'); } catch {} return !o; });
+  const togglePanel = useCallback(() => setPanelOpen(o => { try { localStorage.setItem('dc-todo-panel', o ? '0' : '1'); } catch {} return !o; }), []);
   const showPanel = panelOpen && !loc.pathname.startsWith('/todo') && !loc.pathname.startsWith('/ayarlar');
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const action = matchShortcut(e);
+      if (!action) return;
+      if (action === 'escape') {
+        if (quickOpen) { e.preventDefault(); setQuickOpen(false); }
+        else if (helpOpen) { e.preventDefault(); setHelpOpen(false); }
+        else if (navOpen) { e.preventDefault(); setNavOpen(false); }
+        return;
+      }
+      e.preventDefault();
+      if (action === 'quick-switch') { setHelpOpen(false); setQuickOpen(o => !o); }
+      else if (action === 'toggle-todo-panel') togglePanel();
+      else if (action === 'nav-ai') { setQuickOpen(false); setHelpOpen(false); nav('/ai'); }
+      else if (action === 'nav-team') { setQuickOpen(false); setHelpOpen(false); nav(`/kanal/${channels[0]?.name ?? 'genel'}`); }
+      else if (action === 'nav-todo') { setQuickOpen(false); setHelpOpen(false); nav('/todo'); }
+      else if (action === 'help') { setQuickOpen(false); setHelpOpen(o => !o); }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [channels, helpOpen, nav, navOpen, quickOpen, togglePanel]);
 
   return (
     <ShellCtx.Provider value={{ panelOpen: showPanel, togglePanel, openNav: () => setNavOpen(true) }}>
@@ -39,6 +66,10 @@ export function AppShell() {
           <aside className="hidden w-[340px] shrink-0 border-l border-line bg-surface lg:flex lg:flex-col"><TodoPanel onClose={togglePanel} /></aside>
         )}
       </div>
+      <QuickSwitchModal open={quickOpen} onClose={() => setQuickOpen(false)} />
+      <Modal open={helpOpen} onClose={() => setHelpOpen(false)} title="Klavye kısayolları">
+        <ShortcutList />
+      </Modal>
     </ShellCtx.Provider>
   );
 }
@@ -160,4 +191,107 @@ function ThemeItems({ close }: { close: () => void }) {
     <MenuItem onClick={() => pick('dark')}><Moon className="size-4" />Koyu tema</MenuItem>
     <MenuItem onClick={() => pick('system')}><Monitor className="size-4" />Sistem teması</MenuItem>
   </>);
+}
+
+export function ShortcutList() {
+  return (
+    <ul className="divide-y divide-line">
+      {SHORTCUTS.map(s => {
+        const keys = formatShortcutKeys(s);
+        return (
+          <li key={s.action} className="flex items-center justify-between gap-4 py-2.5 first:pt-0 last:pb-0">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-ink">{s.label}</p>
+              <p className="text-xs text-muted">{s.description}</p>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              {keys.map(k => (
+                <kbd key={k} className="inline-flex min-w-6 items-center justify-center rounded-md border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-xs font-medium text-ink">
+                  {k}
+                </kbd>
+              ))}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function QuickSwitchModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { channels, conversations } = useApp();
+  const nav = useNavigate();
+  const [query, setQuery] = useState('');
+  const [active, setActive] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const allItems = useMemo<QuickSwitchItem[]>(() => [
+    ...channels.map(c => ({ id: `ch:${c.id}`, kind: 'channel' as const, label: c.name, to: `/kanal/${c.name}` })),
+    ...conversations.map(c => ({ id: `cv:${c.id}`, kind: 'conversation' as const, label: c.title, to: `/ai/${c.id}` })),
+  ], [channels, conversations]);
+
+  const filtered = useMemo(() => filterQuickSwitchItems(allItems, query), [allItems, query]);
+
+  useEffect(() => {
+    if (!open) return;
+    setQuery('');
+    setActive(0);
+    const id = requestAnimationFrame(() => inputRef.current?.focus());
+    return () => cancelAnimationFrame(id);
+  }, [open]);
+
+  useEffect(() => { setActive(0); }, [query]);
+
+  function select(item: QuickSwitchItem) {
+    onClose();
+    nav(item.to);
+  }
+
+  function onInputKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (!filtered.length) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive(i => (i + 1) % filtered.length); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(i => (i - 1 + filtered.length) % filtered.length); }
+    else if (e.key === 'Enter') { e.preventDefault(); select(filtered[active] ?? filtered[0]); }
+  }
+
+  return (
+    <Modal open={open} onClose={onClose} title="Hızlı geçiş">
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+        <input
+          ref={inputRef}
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+          onKeyDown={onInputKeyDown}
+          placeholder="Sohbet veya kanal ara..."
+          className="h-10 w-full rounded-lg border border-line bg-surface pl-9 pr-3 text-sm text-ink placeholder:text-muted/70 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
+        />
+      </div>
+      <div className="mt-3 max-h-72 overflow-y-auto">
+        {filtered.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted">Eşleşen sohbet veya kanal bulunamadı.</p>
+        ) : (
+          <ul className="space-y-0.5">
+            {filtered.map((item, i) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => select(item)}
+                  onMouseEnter={() => setActive(i)}
+                  className={cx(
+                    'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors',
+                    i === active ? 'bg-brand-soft text-brand' : 'text-ink hover:bg-surface-2',
+                  )}
+                >
+                  {item.kind === 'channel' ? <Hash className="size-4 shrink-0 opacity-70" /> : <MessageSquare className="size-4 shrink-0 opacity-70" />}
+                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  <span className="text-xs text-muted">{item.kind === 'channel' ? 'Kanal' : 'Sohbet'}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Modal>
+  );
 }

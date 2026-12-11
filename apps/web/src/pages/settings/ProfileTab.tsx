@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Moon, Sun, Monitor, LogOut } from 'lucide-react';
 import { supabase, errText } from '../../lib/supabase';
 import { useApp } from '../../state/app';
 import { cx } from '../../lib/format';
-import { applyTheme } from '../../components/AppShell';
+import { applyTheme, ShortcutList } from '../../components/AppShell';
 import { Avatar, Button, Card, Field, Input, useToast } from '../../components/ui';
 
 const COLORS = ['#2563eb', '#7c3aed', '#db2777', '#ea580c', '#16a34a', '#0891b2', '#ca8a04', '#4f46e5', '#475569'];
@@ -15,6 +15,10 @@ export function ProfileTab() {
   const [color, setColor] = useState(me?.avatar_color ?? COLORS[0]);
   const [busy, setBusy] = useState(false);
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem('dc-theme') || 'system'; } catch { return 'system'; } });
+
+  useEffect(() => {
+    if (me?.display_name && !name) setName(me.display_name);
+  }, [me?.display_name]);
 
   async function save() {
     if (!me || name.trim().length < 2) return toast('Ad en az 2 harf olmalı', 'error');
@@ -52,6 +56,10 @@ export function ProfileTab() {
           </button>
         ))}
       </div>
+    </Card>
+
+    <Card title="Klavye kısayolları" description="Uygulama içinde hızlı gezinmek için klavye kısayolları.">
+      <ShortcutList />
     </Card>
 
     <Card title="Oturum">

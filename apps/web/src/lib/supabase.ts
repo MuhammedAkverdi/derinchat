@@ -18,6 +18,8 @@ export function errText(e: unknown): string {
     [/rate limit/i, 'Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.'],
     [/Failed to fetch|NetworkError/i, 'Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.'],
     [/row-level security|permission denied/i, 'Bu işlem için yetkin yok.'],
+    [/provider is not enabled|Unsupported provider/i, 'Google ile giriş henüz etkinleştirilmedi. E-posta ile giriş yapabilirsin.'],
+    [/access_denied/i, 'Google ile giriş iptal edildi.'],
   ];
   for (const [re, tr] of map) if (re.test(m)) return tr;
   return m;

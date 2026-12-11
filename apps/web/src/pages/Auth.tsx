@@ -18,15 +18,33 @@ export function AuthPage() {
   const [pw, setPw] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const [sentText, setSentText] = useState('');
 
-  // Şifre sıfırlama bağlantısından gelindiyse yeni şifre iste
+  // Şifre sıfırlama bağlantısından gelindiyse yeni şifre iste; OAuth dönüş hatasını yakala
   useEffect(() => {
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const oauthErr = params.get('error_description') || params.get('error') || hashParams.get('error_description') || hashParams.get('error');
+    if (oauthErr) setErr(errText(oauthErr));
     const { data } = supabase.auth.onAuthStateChange(e => { if (e === 'PASSWORD_RECOVERY') setMode('reset'); });
     return () => data.subscription.unsubscribe();
-  }, []);
+  }, [params]);
 
   if (session && mode !== 'reset') return <Navigate to={next} replace />;
+
+  async function signInWithGoogle() {
+    setErr(''); setGoogleBusy(true);
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: window.location.origin + '/' },
+      });
+      if (error) throw error;
+    } catch (e) {
+      setErr(errText(e));
+      setGoogleBusy(false);
+    }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault(); setErr(''); setBusy(true);
@@ -89,9 +107,22 @@ export function AuthPage() {
               )}
               {mode === 'login' && <button type="button" onClick={() => setMode('forgot')} className="-mt-2 justify-self-end text-[13px] text-brand hover:underline">Şifremi unuttum</button>}
               {err && <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[13px] text-danger">{err}</p>}
-              <Button type="submit" loading={busy} className="w-full">
+              <Button type="submit" loading={busy} disabled={googleBusy} className="w-full">
                 {{ login: 'Giriş yap', register: 'Hesap oluştur', forgot: 'Bağlantı gönder', reset: 'Şifreyi kaydet', sent: '' }[mode]}
               </Button>
+              {(mode === 'login' || mode === 'register') && (
+                <>
+                  <div className="relative flex items-center py-0.5 text-xs text-muted">
+                    <div className="flex-1 border-t border-line" />
+                    <span className="px-3">veya</span>
+                    <div className="flex-1 border-t border-line" />
+                  </div>
+                  <Button type="button" variant="secondary" loading={googleBusy} disabled={busy} onClick={signInWithGoogle} className="w-full">
+                    <GoogleIcon />
+                    Google ile devam et
+                  </Button>
+                </>
+              )}
               <p className="text-center text-[13px] text-muted">
                 {mode === 'login' ? <>Hesabın yok mu? <button type="button" className="font-medium text-brand hover:underline" onClick={() => { setMode('register'); setErr(''); }}>Kayıt ol</button></>
                   : <>Hesabın var mı? <button type="button" className="font-medium text-brand hover:underline" onClick={() => { setMode('login'); setErr(''); }}>Giriş yap</button></>}
@@ -101,5 +132,16 @@ export function AuthPage() {
         </div>
       </main>
     </div>
+  );
+}
+
+function GoogleIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 shrink-0">
+      <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.86c2.26-2.08 3.58-5.15 3.58-8.85Z" />
+      <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.88l-3.86-3c-1.07.72-2.45 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.96H1.28v3.09A12 12 0 0 0 12 24Z" />
+      <path fill="#FBBC05" d="M5.27 14.31A7.22 7.22 0 0 1 4.9 12c0-.8.14-1.58.37-2.31V6.6H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.4l3.99-3.09Z" />
+      <path fill="#EA4335" d="M12 4.73c1.76 0 3.34.61 4.59 1.79l3.44-3.44C17.95 1.14 15.24 0 12 0A12 12 0 0 0 1.28 6.6l3.99 3.09C6.22 6.84 8.87 4.73 12 4.73Z" />
+    </svg>
   );
 }
