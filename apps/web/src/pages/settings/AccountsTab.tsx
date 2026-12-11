@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Star, ShieldCheck, Trash2, KeyRound, LogIn, Laptop, FlaskConical, AlertTriangle, Info, Check } from 'lucide-react';
-import { ACCOUNT_KINDS, accountInfo, type AccountKind } from '@derinchat/core';
+import { ACCOUNT_KINDS, accountInfo, isValidOpenCodeModel, type AccountKind } from '@derinchat/core';
 import { supabase, errText } from '../../lib/supabase';
 import { useApp } from '../../state/app';
 import { addAccount } from '../../lib/accounts';
@@ -37,6 +37,7 @@ export function AccountsTab() {
 
   const hasBridge = bridges.some(b => b.public_key);
   const codexReady = bridges.some(b => b.providers?.some(p => p.kind === 'codex' && p.ok));
+  const opencodeReady = bridges.some(b => b.providers?.some(p => p.kind === 'opencode' && p.ok));
 
   async function setMain(id: string) {
     const { error } = await supabase.rpc('set_main_account', { acc: id });
@@ -103,19 +104,23 @@ export function AccountsTab() {
               <span className="min-w-0">
                 <span className="flex flex-wrap items-center gap-1.5 text-[14px] font-semibold">{k.label}
                   {k.kind === 'codex' && codexReady && <Badge tone="ok"><Check className="size-3" />köprüde hazır</Badge>}
+                  {k.kind === 'opencode' && opencodeReady && <Badge tone="ok"><Check className="size-3" />köprüde hazır</Badge>}
                 </span>
                 <span className="mt-0.5 block text-[12.5px] text-muted">{k.note}</span>
+                {k.kind === 'codex' && !codexReady && (
+                  <span className="mt-1 block text-[12px] text-warn">Giriş için: <code>codex login</code> (ChatGPT ile)</span>
+                )}
               </span>
             </button>
           );
         })}
       </div>
       <p className="mt-4 flex items-start gap-2 text-[12.5px] text-muted"><Info className="mt-0.5 size-3.5 shrink-0" />
-        Claude Pro/Max ve Google AI Pro abonelikleri, sağlayıcıların kuralları gereği üçüncü taraf uygulamalara bağlanamıyor; bağlamak hesabın kapatılmasına yol açabilir. ChatGPT Plus/Pro ise resmi Codex CLI üzerinden kullanılabiliyor.
+        Claude Pro/Max ve Google AI Pro abonelikleri, sağlayıcıların kuralları gereği üçüncü taraf uygulamalara bağlanamıyor; bağlamak hesabın kapatılmasına yol açabilir. ChatGPT Plus/Pro resmi Codex CLI üzerinden, Google AI Ultra ise OpenCode pilotu (9 Ocak 2027'ye kadar) üzerinden kullanılabiliyor.
       </p>
     </Card>
 
-    <AddAccountModal kind={adding} codexReady={codexReady} onClose={() => setAdding(null)} onDone={() => { setAdding(null); load(); toast('Hesap bağlandı'); }} />
+    <AddAccountModal kind={adding} codexReady={codexReady} opencodeReady={opencodeReady} onClose={() => setAdding(null)} onDone={() => { setAdding(null); load(); toast('Hesap bağlandı'); }} />
     <p className="text-xs text-muted">Köprü en son {relative(bridges.map(b => b.last_seen).filter(Boolean).sort().pop() ?? null)} görüldü.</p>
   </>);
 }
@@ -134,7 +139,7 @@ function ModelEditor({ account, onSave }: { account: AiAccount; onSave: (m: stri
   );
 }
 
-function AddAccountModal({ kind, codexReady, onClose, onDone }: { kind: AccountKind | null; codexReady: boolean; onClose: () => void; onDone: () => void }) {
+function AddAccountModal({ kind, codexReady, opencodeReady, onClose, onDone }: { kind: AccountKind | null; codexReady: boolean; opencodeReady: boolean; onClose: () => void; onDone: () => void }) {
   const { team } = useApp();
   const info = kind ? accountInfo(kind) : null;
   const [label, setLabel] = useState(''); const [model, setModel] = useState(''); const [url, setUrl] = useState(''); const [secret, setSecret] = useState('');
@@ -146,6 +151,9 @@ function AddAccountModal({ kind, codexReady, onClose, onDone }: { kind: AccountK
     setBusy(true); setErr('');
     try {
       if (info!.connect === 'key' && !secret.trim()) throw new Error('API anahtarını yapıştır.');
+      if (kind === 'opencode' && !isValidOpenCodeModel((model || info!.defaultModel).trim())) {
+        throw new Error('Geçersiz OpenCode model kimliği (örn: google/gemini-2.5-pro).');
+      }
       await addAccount(team!.id, { kind: kind!, label, model, base_url: url, secret });
       onDone();
     } catch (e) { setErr(errText(e)); } finally { setBusy(false); }
@@ -158,11 +166,18 @@ function AddAccountModal({ kind, codexReady, onClose, onDone }: { kind: AccountK
         <p className="text-[13px] text-muted">{info.note}</p>
         {kind === 'codex' && (
           <div className={cx('rounded-lg px-3 py-2 text-[13px]', codexReady ? 'bg-ok-soft text-ok' : 'bg-warn-soft text-warn')}>
-            {codexReady ? 'Köprü bilgisayarında Codex, ChatGPT hesabıyla girişli görünüyor.' : 'Köprü Codex girişini göremedi. Köprü bilgisayarında terminalde "codex login" çalıştırıp ChatGPT hesabınla giriş yap, sonra köprüyü yeniden başlat.'}
+            {codexReady ? 'Köprü bilgisayarında Codex, ChatGPT hesabıyla girişli görünüyor.' : <>Köprü Codex girişini göremedi. Terminalde <code>codex login</code> (ChatGPT ile) çalıştırıp köprüyü yeniden başlat.</>}
+          </div>
+        )}
+        {kind === 'opencode' && (
+          <div className={cx('rounded-lg px-3 py-2 text-[13px]', opencodeReady ? 'bg-ok-soft text-ok' : 'bg-warn-soft text-warn')}>
+            {opencodeReady
+              ? 'Köprü bilgisayarında OpenCode, Google hesabıyla girişli görünüyor.'
+              : <>1) OpenCode kur, 2) terminalde <code>opencode auth login</code> → Google ile giriş yap, 3) köprüyü yeniden başlat. Pilot 9 Ocak 2027&apos;de bitebilir; yedek AI olarak ChatGPT önerilir.</>}
           </div>
         )}
         <Field label="Görünen ad"><Input value={label} onChange={e => setLabel(e.target.value)} maxLength={60} /></Field>
-        {kind !== 'demo' && <Field label="Model" hint={kind === 'codex' ? 'Boş bırakırsan Codex\'in varsayılan modeli kullanılır.' : undefined}><Input value={model} onChange={e => setModel(e.target.value)} className="font-mono text-[13px]" /></Field>}
+        {kind !== 'demo' && <Field label="Model" hint={kind === 'codex' ? 'Boş bırakırsan Codex\'in varsayılan modeli kullanılır.' : kind === 'opencode' ? 'Örn: google/gemini-2.5-pro' : undefined}><Input value={model} onChange={e => setModel(e.target.value)} className="font-mono text-[13px]" /></Field>}
         {(kind === 'ollama' || kind === 'openai' || kind === 'gemini') && <Field label="Adres (base URL)"><Input value={url} onChange={e => setUrl(e.target.value)} className="font-mono text-[13px]" /></Field>}
         {info.connect === 'key' && (
           <Field label="API anahtarı" hint="Tarayıcında köprünün açık anahtarıyla şifrelenir; düz hali hiçbir yere kaydedilmez ve bir daha gösterilmez.">

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
-import { RESULT_SCHEMA, type AccountKind, type PromptPack } from '@derinchat/core';
+import { RESULT_SCHEMA, parseResult, type AccountKind, type PromptPack } from '@derinchat/core';
 
 export interface ResolvedAccount {
   id: string;
@@ -18,6 +18,7 @@ export interface ResolvedAccount {
 export async function runProvider(acc: ResolvedAccount, pack: PromptPack, flat: string, opts: { json?: boolean } = { json: true }): Promise<string> {
   switch (acc.kind) {
     case 'codex': return runCodex(acc, flat, opts.json !== false);
+    case 'opencode': return runOpenCode(acc, flat, opts.json !== false);
     case 'anthropic': return runAnthropic(acc, pack);
     case 'openai': case 'gemini': case 'openrouter': case 'ollama': return runOpenAiCompatible(acc, pack, opts.json !== false);
     case 'demo': return runDemo(pack);
@@ -85,7 +86,142 @@ export function codexStatus(): Promise<{ ok: boolean; detail: string }> {
     child.on('error', () => resolve({ ok: false, detail: 'Codex CLI kurulu değil (npm i -g @openai/codex)' }));
     child.on('close', () => {
       const line = out.split('\n').find(l => /logged in/i.test(l))?.trim();
-      resolve(line && !/not logged/i.test(line) ? { ok: true, detail: line } : { ok: false, detail: 'Codex girişli değil (codex login)' });
+      resolve(line && !/not logged/i.test(line) ? { ok: true, detail: line } : { ok: false, detail: 'Codex girişli değil — `codex login` (ChatGPT ile)' });
+    });
+  });
+}
+
+// ---------- Gemini (Google AI Ultra): resmi OpenCode CLI (opencode auth login → Google)
+const opencodeDir = path.join(os.tmpdir(), 'derinchat-opencode');
+const OPENCODE_LOGIN_HINT = 'Bu bilgisayarda `opencode auth login` ile Google hesabına (AI Ultra) giriş yapın';
+const OPENCODE_DEFAULT_MODEL = 'google/gemini-2.5-pro';
+const OPENCODE_MODEL_RE = /^[a-z0-9-]+\/[A-Za-z0-9._-]+$/;
+const isValidOpenCodeModel = (m: string) => OPENCODE_MODEL_RE.test(m);
+
+/** OpenCode'u kabuk (shell) olmadan çalıştırmak için: Windows'ta .cmd yerine node + js girişi veya doğrudan .exe */
+function opencodeCommand(): { cmd: string; pre: string[] } {
+  if (process.env.DERINCHAT_OPENCODE_JS) return { cmd: process.execPath, pre: [process.env.DERINCHAT_OPENCODE_JS] };
+  if (process.env.DERINCHAT_OPENCODE_BIN) return { cmd: process.env.DERINCHAT_OPENCODE_BIN, pre: [] };
+  if (process.platform === 'win32') {
+    for (const dir of (process.env.PATH ?? '').split(path.delimiter)) {
+      if (!dir) continue;
+      for (const rel of [['node_modules', 'opencode-ai', 'bin', 'opencode.js'], ['node_modules', 'opencode', 'bin', 'opencode.js']]) {
+        const js = path.join(dir, ...rel);
+        if (fs.existsSync(js)) return { cmd: process.execPath, pre: [js] };
+      }
+      const exe = path.join(dir, 'opencode.exe');
+      if (fs.existsSync(exe)) return { cmd: exe, pre: [] };
+    }
+  }
+  return { cmd: 'opencode', pre: [] };
+}
+const opencode = opencodeCommand();
+
+export function hasGoogleAuth(output: string): boolean {
+  const lines = output.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  return lines.some(l => /\bgoogle\b/i.test(l) && !/\b(not|no|unauthenticated|expired|error)\b/i.test(l));
+}
+
+export function parseOpenCodeOutput(raw: string, expectJson = true): string {
+  const trimmed = String(raw ?? '').trim();
+  if (!trimmed) throw new Error('OpenCode boş çıktı döndürdü');
+
+  const lines = trimmed.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  let items: unknown[] | null = null;
+  try {
+    items = lines.map(l => JSON.parse(l));
+  } catch {
+    try {
+      items = [JSON.parse(trimmed)];
+    } catch {
+      throw new Error('OpenCode çıktısı geçerli JSON değil');
+    }
+  }
+
+  let modelText = '';
+  if (items.length === 1 && items[0] && typeof items[0] === 'object' && !Array.isArray(items[0]) && typeof (items[0] as any).reply === 'string' && !(items[0] as any).type) {
+    modelText = trimmed;
+  } else if (items.every(it => it && typeof it === 'object' && !Array.isArray(it) && typeof (it as any).type === 'string')) {
+    const chunks: string[] = [];
+    for (const ev of items as Record<string, any>[]) {
+      if (ev.type === 'error') {
+        const msg = ev.error?.message ?? ev.message ?? 'OpenCode hatası';
+        throw new Error(`OpenCode hatası: ${String(msg).slice(0, 300)}`);
+      }
+      if (ev.type === 'text') {
+        const t = ev.part?.text ?? ev.text ?? ev.content;
+        if (typeof t === 'string') chunks.push(t);
+      } else if (ev.type === 'message' && typeof ev.content === 'string') {
+        chunks.push(ev.content);
+      }
+    }
+    modelText = chunks.join('');
+  } else {
+    throw new Error('OpenCode çıktısı beklenmeyen JSON biçiminde');
+  }
+
+  if (!modelText.trim()) throw new Error('OpenCode çıktısında yanıt metni yok');
+  if (!expectJson) return modelText.trim();
+
+  const cleaned = modelText.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  let parsedObj: unknown;
+  try {
+    parsedObj = JSON.parse(cleaned);
+  } catch {
+    throw new Error('OpenCode modeli geçerli JSON yanıtı üretmedi');
+  }
+  if (!parsedObj || typeof parsedObj !== 'object' || Array.isArray(parsedObj) || typeof (parsedObj as any).reply !== 'string' || !(parsedObj as any).reply.trim()) {
+    throw new Error('OpenCode modeli geçerli JSON yanıtı üretmedi');
+  }
+  return JSON.stringify(parseResult(cleaned));
+}
+
+export function runOpenCode(acc: ResolvedAccount, prompt: string, json = true, spawnImpl: typeof spawn = spawn): Promise<string> {
+  const model = (acc.model || OPENCODE_DEFAULT_MODEL).trim();
+  if (!isValidOpenCodeModel(model)) {
+    return Promise.reject(new Error(`Geçersiz OpenCode model kimliği: ${model}`));
+  }
+  fs.mkdirSync(opencodeDir, { recursive: true });
+  const args = ['run', '--standalone', '-m', model, '--format', 'json'];
+  return new Promise((resolve, reject) => {
+    const child = spawnImpl(opencode.cmd, [...opencode.pre, ...args], { cwd: opencodeDir, shell: false, windowsHide: true });
+    let out = '';
+    let err = '';
+    const timer = setTimeout(() => { child.kill(); reject(new Error('OpenCode 120 saniyede cevap vermedi')); }, 120_000);
+    child.stdout?.on('data', d => { out += d; });
+    child.stderr?.on('data', d => { err += d; if (err.length > 20_000) err = err.slice(-10_000); });
+    child.on('error', e => { clearTimeout(timer); reject(new Error(`OpenCode çalıştırılamadı: ${e.message}`)); });
+    child.on('close', code => {
+      clearTimeout(timer);
+      if (code !== 0) {
+        const msg = err.split(/\r?\n/).filter(Boolean).pop() ?? out.split(/\r?\n/).filter(Boolean).pop() ?? '';
+        return reject(new Error(`OpenCode hata verdi (${code}): ${msg.slice(0, 300)}`));
+      }
+      try {
+        resolve(parseOpenCodeOutput(out, json));
+      } catch (e) {
+        reject(e);
+      }
+    });
+    child.stdin?.end(prompt, 'utf8');
+  });
+}
+
+export function opencodeStatus(spawnImpl: typeof spawn = spawn): Promise<{ ok: boolean; detail: string }> {
+  return new Promise(resolve => {
+    const child = spawnImpl(opencode.cmd, [...opencode.pre, 'auth', 'list'], { shell: false, windowsHide: true });
+    let out = '';
+    const timer = setTimeout(() => { child.kill(); resolve({ ok: false, detail: OPENCODE_LOGIN_HINT }); }, 15_000);
+    child.stdout?.on('data', d => (out += d));
+    child.stderr?.on('data', d => (out += d));
+    child.on('error', () => { clearTimeout(timer); resolve({ ok: false, detail: OPENCODE_LOGIN_HINT }); });
+    child.on('close', code => {
+      clearTimeout(timer);
+      if (code === 0 && hasGoogleAuth(out)) {
+        const line = out.split(/\r?\n/).find(l => /\bgoogle\b/i.test(l))?.trim() ?? 'Google girişi hazır';
+        return resolve({ ok: true, detail: line });
+      }
+      resolve({ ok: false, detail: OPENCODE_LOGIN_HINT });
     });
   });
 }

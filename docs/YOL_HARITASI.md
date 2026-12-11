@@ -34,7 +34,7 @@ opencode gibi araçların yöntemi sağlayıcıya göre değişiyor ve bazılar�
 |---|---|---|
 | **ChatGPT Plus/Pro** | opencode resmi olarak destekliyor; OpenAI'ın kendi Codex CLI'ı ChatGPT hesabıyla giriş yapıyor | **Var.** Köprü, bu bilgisayarda ChatGPT ile giriş yapılmış resmi Codex CLI'ı kullanır |
 | **Claude Pro/Max** | Anthropic Ocak 2026'dan beri üçüncü taraf araçlarda abonelik girişini engelliyor; opencode bu özelliği Anthropic'in hukuki talebiyle kaldırdı | **Yok.** Hesap kapatılma riski var. Claude için API anahtarı (Console) kullanılır |
-| **Gemini (Google AI Pro)** | Google, Pro/Ultra girişinin üçüncü taraf araçlarda kullanılmasını yasaklıyor; ihlalde hesap askıya alınıyor | **Yok.** Gemini için Google AI Studio anahtarı (ücretsiz kotası var) kullanılır |
+| **Gemini (Google AI Ultra)** | Google 9 Ara 2026 – 9 Oca 2027 pilotunda onaylı uygulamalarda (OpenCode dahil) plan girişi açtı; AI Pro hâlâ kapalı | **Var (pilot).** Köprü resmi `opencode` CLI'ı kullanır (`opencode auth login` → Google). Pilot 9 Ocak 2027'de bitebilir; yedek AI olarak ChatGPT önerilir. AI Pro için Google AI Studio anahtarı kullanılır |
 | **OpenRouter** | Resmi OAuth (PKCE) "hesabınla bağlan" akışı var; Claude, GPT, Gemini dahil yüzlerce model | **Var.** Ayarlar'da "OpenRouter ile bağlan" butonu, anahtar kopyalamak yok |
 | **Ollama** | Yerel model, hesap gerekmez | **Var** |
 
@@ -69,7 +69,7 @@ Yapılanlar: aşağıdakilerin hepsi, Google ile giriş ve klavye kısayolları 
 ### Faz 2 — AI köprüsü ve hafıza — çalışıyor (2026-12-08)
 Yapılanlar: köprü, ChatGPT (Codex) gerçek hesapla denendi; OpenRouter, Claude, OpenAI, Gemini, Ollama yazıldı ama gerçek hesapla denenmedi. pgvector sonraya kaldı.
 - Köprü: jetonla bağlanma, sağlık/çevrimiçi göstergesi, iş kuyruğu, yeniden deneme
-- Sağlayıcılar: ChatGPT (Codex CLI), OpenRouter OAuth, Claude/OpenAI/Gemini anahtarı, Ollama
+- Sağlayıcılar: ChatGPT (Codex CLI), Gemini AI Ultra (OpenCode CLI pilotu), OpenRouter OAuth, Claude/OpenAI/Gemini anahtarı, Ollama
 - Ana AI seçimi ve yedek AI (ana çalışmazsa)
 - Hafıza: Postgres tam metin arama (Türkçe), kayan sohbet özeti, notlar silinmez yerine geçer,
   Obsidian kasası dışa aktarımı; sonra pgvector ile anlam araması

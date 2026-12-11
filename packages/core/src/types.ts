@@ -1,6 +1,6 @@
 // Web, mobil ve köprünün paylaştığı tipler
 
-export type AccountKind = 'codex' | 'anthropic' | 'openai' | 'gemini' | 'openrouter' | 'ollama' | 'demo';
+export type AccountKind = 'codex' | 'opencode' | 'anthropic' | 'openai' | 'gemini' | 'openrouter' | 'ollama' | 'demo';
 export type MemoryKind = 'core' | 'person' | 'fact' | 'preference' | 'decision' | 'project' | 'summary';
 
 export interface TodoSuggestion { text: string; quote: string | null }
