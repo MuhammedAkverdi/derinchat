@@ -11,7 +11,7 @@ import {
   SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUMMARY_PROMPT, buildPrompt, buildFlatPrompt, parseResult,
   generateBridgeKeys, decryptSecret, type ClaimedJob, type AccountKind,
 } from '@derinchat/core';
-import { runProvider, codexStatus, ollamaStatus, type ResolvedAccount } from './providers.ts';
+import { runProvider, codexStatus, opencodeStatus, ollamaStatus, type ResolvedAccount } from './providers.ts';
 import { writeVault } from './vault.ts';
 
 const VERSION = '0.2.0';
@@ -49,9 +49,10 @@ let providers: unknown[] = [];
 const secretCache = new Map<string, string>();
 
 async function detectProviders() {
-  const [codex, ollama] = await Promise.all([codexStatus(), ollamaStatus()]);
-  providers = [{ kind: 'codex', ...codex }, { kind: 'ollama', ...ollama }];
-  log(`Codex: ${codex.detail} · Ollama: ${ollama.detail}`);
+  const [codex, opencode, ollama] = await Promise.all([codexStatus(), opencodeStatus(), ollamaStatus()]);
+  providers = [{ kind: 'codex', ...codex }, { kind: 'opencode', ...opencode }, { kind: 'ollama', ...ollama }];
+  log(`Codex: ${codex.detail} · OpenCode: ${opencode.detail} · Ollama: ${ollama.detail}`);
+  if (!codex.ok) log('ChatGPT bağlamak için: codex login (ChatGPT ile)');
 }
 
 async function heartbeat() {

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { parseResult } from './parse.ts';
 import { alternate, buildPrompt, buildFlatPrompt } from './prompt.ts';
 import { generateBridgeKeys, encryptSecret, decryptSecret } from './crypto.ts';
+import { accountInfo, isValidOpenCodeModel } from './accounts.ts';
 import type { ClaimedJob } from './types.ts';
 
 test('parseResult: geçerli JSON', () => {
@@ -52,4 +53,16 @@ test('anahtar şifreleme: köprü anahtarıyla şifrele, çöz', async () => {
   const enc = await encryptSecret(publicJwk, 'sk-or-v1-gizli');
   assert.ok(enc.startsWith('v1:'));
   assert.equal(await decryptSecret(privateJwk, enc), 'sk-or-v1-gizli');
+});
+
+test('opencode hesap türü ve model kimliği doğrulama', () => {
+  const info = accountInfo('opencode');
+  assert.equal(info.connect, 'subscription');
+  assert.ok(isValidOpenCodeModel(info.defaultModel));
+  for (const ok of ['google/gemini-2.5-pro', 'google/gemini-2.5-flash', 'opencode/beam-free']) {
+    assert.equal(isValidOpenCodeModel(ok), true, ok);
+  }
+  for (const bad of ['', '   ', '; rm -rf', 'google/gemini 2.5', 'gemini-2.5-pro', 'google/gemini;rm', 'google/', '/gemini', 'GOOGLE/gemini-2.5']) {
+    assert.equal(isValidOpenCodeModel(bad), false, bad);
+  }
 });

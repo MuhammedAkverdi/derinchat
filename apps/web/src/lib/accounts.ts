@@ -1,5 +1,5 @@
 // AI hesabı ekleme: anahtar varsa köprünün açık anahtarıyla tarayıcıda şifrelenir, sonra kaydedilir.
-import { accountInfo, encryptSecret, type AccountKind } from '@derinchat/core';
+import { accountInfo, encryptSecret, isValidOpenCodeModel, type AccountKind } from '@derinchat/core';
 import { supabase } from './supabase';
 import type { Bridge } from './types';
 
@@ -11,6 +11,10 @@ export async function latestBridgeKey(teamId: string): Promise<JsonWebKey | null
 
 export async function addAccount(teamId: string, input: { kind: AccountKind; label?: string; model?: string; base_url?: string; secret?: string }) {
   const info = accountInfo(input.kind);
+  const model = (input.model?.trim() || info.defaultModel).trim();
+  if (input.kind === 'opencode' && !isValidOpenCodeModel(model)) {
+    throw new Error('Geçersiz OpenCode model kimliği (örn: google/gemini-2.5-pro).');
+  }
   let secret_enc: string | null = null; let key_hint: string | null = null;
   if (input.secret?.trim()) {
     const pub = await latestBridgeKey(teamId);
@@ -22,7 +26,7 @@ export async function addAccount(teamId: string, input: { kind: AccountKind; lab
   const { data: { user } } = await supabase.auth.getUser();
   const { error } = await supabase.from('ai_accounts').insert({
     team_id: teamId, kind: input.kind, label: input.label?.trim() || info.label,
-    model: input.model?.trim() ?? info.defaultModel, base_url: input.base_url?.trim() || info.baseUrl || null,
+    model, base_url: input.base_url?.trim() || info.baseUrl || null,
     secret_enc, key_hint, is_main: (count ?? 0) === 0, created_by: user?.id,
   });
   if (error) throw error;

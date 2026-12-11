@@ -11,9 +11,15 @@ export interface AccountKindInfo {
   note: string;
 }
 
+export const OPENCODE_DEFAULT_MODEL = 'google/gemini-2.5-pro';
+export const OPENCODE_MODEL_RE = /^[a-z0-9-]+\/[A-Za-z0-9._-]+$/;
+export const isValidOpenCodeModel = (model: string): boolean => OPENCODE_MODEL_RE.test(model);
+
 export const ACCOUNT_KINDS: AccountKindInfo[] = [
   { kind: 'codex', label: 'ChatGPT hesabı (Codex)', connect: 'subscription', defaultModel: '',
     note: 'Köprünün çalıştığı bilgisayarda Codex CLI ChatGPT Plus/Pro hesabınla girişli olmalı (codex login). Ek ücret yok, aboneliğinden düşer.' },
+  { kind: 'opencode', label: 'Gemini – Google AI Ultra (OpenCode)', connect: 'subscription', defaultModel: OPENCODE_DEFAULT_MODEL,
+    note: '1) OpenCode kur, 2) opencode auth login → Google ile giriş yap, 3) köprüyü yeniden başlat. Pilot 9 Ocak 2027\'de bitebilir; yedek AI olarak ChatGPT önerilir.' },
   { kind: 'openrouter', label: 'OpenRouter', connect: 'oauth', defaultModel: 'anthropic/claude-sonnet-4.5', baseUrl: 'https://openrouter.ai/api/v1',
     note: 'OpenRouter hesabınla tek tıkla bağlan. Claude, GPT, Gemini dahil yüzlerce model; kullandıkça ödenir.' },
   { kind: 'anthropic', label: 'Claude (Anthropic API)', connect: 'key', defaultModel: 'claude-opus-5-5',
