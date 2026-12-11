@@ -16,7 +16,7 @@ export async function addAccount(teamId: string, input: { kind: AccountKind; lab
     throw new Error('Geçersiz OpenCode model kimliği (örn: google/gemini-2.5-pro).');
   }
   if (input.kind === 'vertex' && !isValidVertexModel(model)) {
-    throw new Error('Geçersiz Vertex AI model adı (örn: gemini-3.5-flash).');
+    throw new Error('Geçersiz Vertex AI model adı (örn: gemini-3.8-flash).');
   }
   let secret_enc: string | null = null; let key_hint: string | null = null;
   if (info.connect !== 'cloud' && input.secret?.trim()) {
@@ -25,12 +25,19 @@ export async function addAccount(teamId: string, input: { kind: AccountKind; lab
     secret_enc = await encryptSecret(pub, input.secret.trim());
     key_hint = `…${input.secret.trim().slice(-4)}`;
   }
-  const { count } = await supabase.from('ai_accounts').select('id', { count: 'exact', head: true }).eq('team_id', teamId);
+  const [{ count }, { count: vertexMainCount }] = await Promise.all([
+    supabase.from('ai_accounts').select('id', { count: 'exact', head: true }).eq('team_id', teamId),
+    supabase.from('ai_accounts').select('id', { count: 'exact', head: true }).eq('team_id', teamId).eq('kind', 'vertex').eq('is_main', true),
+  ]);
   const { data: { user } } = await supabase.auth.getUser();
-  const { error } = await supabase.from('ai_accounts').insert({
+  const { data: inserted, error } = await supabase.from('ai_accounts').insert({
     team_id: teamId, kind: input.kind, label: input.label?.trim() || info.label,
     model, base_url: input.base_url?.trim() || info.baseUrl || null,
     secret_enc, key_hint, is_main: (count ?? 0) === 0, created_by: user?.id,
-  });
+  }).select('id, is_main').single();
   if (error) throw error;
+  if (input.kind === 'vertex' && (!inserted.is_main && (vertexMainCount ?? 0) === 0)) {
+    const { error: mainErr } = await supabase.rpc('set_main_account', { acc: inserted.id });
+    if (mainErr) throw mainErr;
+  }
 }

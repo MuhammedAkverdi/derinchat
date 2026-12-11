@@ -52,8 +52,8 @@ export default function Ayarlar() {
 
       <Card>
         <Text style={{ color: c.text, fontWeight: '700', fontSize: 16 }}>DerinAI</Text>
-        <Text style={label}>{aiStatus?.online ? `Çevrimiçi${aiStatus.main ? ` · ${aiStatus.main.label}` : ' · deneme modu'}` : 'Çevrimdışı: kaptanın bilgisayarındaki köprü kapalı.'}</Text>
-        <Text style={label}>AI hesapları ve köprü web uygulamasındaki Ayarlar'dan yönetilir.</Text>
+        <Text style={label}>{aiStatus?.online ? 'Çevrimiçi · Vertex AI (7/24)' : "Bağlı değil: kaptanın web Ayarlar → Bağlayıcılar bölümünden Vertex AI bağlaması gerekir."}</Text>
+        <Text style={label}>AI bağlayıcıları web uygulamasındaki Ayarlar → Bağlayıcılar bölümünden yönetilir.</Text>
       </Card>
 
       <Card>

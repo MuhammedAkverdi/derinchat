@@ -30,7 +30,7 @@ export function MemoryTab() {
   const kinds = [...new Set((notes ?? []).map(n => n.kind))];
 
   return (
-    <Card title="Hafıza" description="DerinAI sohbetlerden öğrendiği kalıcı bilgileri burada tutar. Hangi AI'a geçersen geç bu hafıza aynı kalır. Köprü bilgisayarında ayrıca Obsidian kasası olarak (DerinChat-Hafiza klasörü) yazılır.">
+    <Card title="Hafıza" description="DerinAI sohbetlerden öğrendiği kalıcı bilgileri burada tutar. Hangi AI'a geçersen geç bu hafıza aynı kalır.">
       <div className="flex flex-wrap gap-2">
         <label className="relative flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted" />

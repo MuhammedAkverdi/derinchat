@@ -20,8 +20,8 @@ export const OPENCODE_MODEL_RE = /^[a-z0-9-]+\/[A-Za-z0-9._-]+$/;
 export const isValidOpenCodeModel = (model: string): boolean => OPENCODE_MODEL_RE.test(model);
 
 export const ACCOUNT_KINDS: AccountKindInfo[] = [
-  { kind: 'vertex', label: 'Gemini – Google Cloud Vertex AI (bulut, 7/24)', connect: 'cloud', defaultModel: VERTEX_DEFAULT_MODEL,
-    note: 'Bulutta çalışır, bilgisayar açık olmasa da cevap verir. API anahtarı gerekmez; kimlik bilgisi Edge Function gizli ayarlarında tutulur.' },
+  { kind: 'vertex', label: 'Vertex AI (Bulut)', connect: 'cloud', defaultModel: VERTEX_DEFAULT_MODEL,
+    note: 'Google Cloud Vertex AI (Gemini) ile 7/24 bulutta çalışır. Bilgisayar açık olmasa da cevap verir; API anahtarı gerekmez.' },
   { kind: 'codex', label: 'ChatGPT hesabı (Codex)', connect: 'subscription', defaultModel: '',
     note: 'Köprünün çalıştığı bilgisayarda Codex CLI ChatGPT Plus/Pro hesabınla girişli olmalı (codex login). Ek ücret yok, aboneliğinden düşer.' },
   { kind: 'opencode', label: 'Gemini – Google AI Ultra (OpenCode)', connect: 'subscription', defaultModel: OPENCODE_DEFAULT_MODEL,
@@ -40,5 +40,7 @@ export const ACCOUNT_KINDS: AccountKindInfo[] = [
   { kind: 'demo', label: 'Deneme modu', connect: 'none', defaultModel: 'kural-tabanli',
     note: 'Gerçek AI değil; "lazım/gerek/-malı" gibi kalıpları yakalayan test modu.' },
 ];
+
+export const ACTIVE_CONNECTOR_KINDS: AccountKind[] = ['vertex'];
 
 export const accountInfo = (k: AccountKind) => ACCOUNT_KINDS.find(a => a.kind === k)!;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { parseResult } from './parse.ts';
 import { alternate, buildPrompt, buildFlatPrompt } from './prompt.ts';
 import { generateBridgeKeys, encryptSecret, decryptSecret } from './crypto.ts';
-import { accountInfo, isValidOpenCodeModel, isValidVertexModel, VERTEX_DEFAULT_MODEL } from './accounts.ts';
+import { ACTIVE_CONNECTOR_KINDS, accountInfo, isValidOpenCodeModel, isValidVertexModel, VERTEX_DEFAULT_MODEL } from './accounts.ts';
 import { extractVertexText, isThinkingConfigError, resolveThinkingLevel } from './vertex.ts';
 import type { ClaimedJob } from './types.ts';
 
@@ -70,6 +70,8 @@ test('opencode hesap türü ve model kimliği doğrulama', () => {
 
 test('vertex hesap türü ve model adı doğrulama', () => {
   const info = accountInfo('vertex');
+  assert.deepEqual(ACTIVE_CONNECTOR_KINDS, ['vertex']);
+  assert.equal(info.label, 'Vertex AI (Bulut)');
   assert.equal(info.connect, 'cloud');
   assert.equal(VERTEX_DEFAULT_MODEL, 'gemini-3.8-flash');
   assert.equal(info.defaultModel, 'gemini-3.8-flash');
