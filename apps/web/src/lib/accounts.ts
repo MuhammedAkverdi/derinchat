@@ -1,5 +1,5 @@
 // AI hesabı ekleme: anahtar varsa köprünün açık anahtarıyla tarayıcıda şifrelenir, sonra kaydedilir.
-import { accountInfo, encryptSecret, isValidOpenCodeModel, type AccountKind } from '@derinchat/core';
+import { accountInfo, encryptSecret, isValidOpenCodeModel, isValidVertexModel, type AccountKind } from '@derinchat/core';
 import { supabase } from './supabase';
 import type { Bridge } from './types';
 
@@ -15,8 +15,11 @@ export async function addAccount(teamId: string, input: { kind: AccountKind; lab
   if (input.kind === 'opencode' && !isValidOpenCodeModel(model)) {
     throw new Error('Geçersiz OpenCode model kimliği (örn: google/gemini-2.5-pro).');
   }
+  if (input.kind === 'vertex' && !isValidVertexModel(model)) {
+    throw new Error('Geçersiz Vertex AI model adı (örn: gemini-2.5-flash).');
+  }
   let secret_enc: string | null = null; let key_hint: string | null = null;
-  if (input.secret?.trim()) {
+  if (info.connect !== 'cloud' && input.secret?.trim()) {
     const pub = await latestBridgeKey(teamId);
     if (!pub) throw new Error('Önce AI köprüsünü kurup bir kez çalıştır; anahtar köprünün şifreleme anahtarıyla saklanır.');
     secret_enc = await encryptSecret(pub, input.secret.trim());

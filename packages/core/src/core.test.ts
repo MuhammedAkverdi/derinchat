@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { parseResult } from './parse.ts';
 import { alternate, buildPrompt, buildFlatPrompt } from './prompt.ts';
 import { generateBridgeKeys, encryptSecret, decryptSecret } from './crypto.ts';
-import { accountInfo, isValidOpenCodeModel } from './accounts.ts';
+import { accountInfo, isValidOpenCodeModel, isValidVertexModel } from './accounts.ts';
+import { extractVertexText } from './vertex.ts';
 import type { ClaimedJob } from './types.ts';
 
 test('parseResult: geçerli JSON', () => {
@@ -65,4 +66,44 @@ test('opencode hesap türü ve model kimliği doğrulama', () => {
   for (const bad of ['', '   ', '; rm -rf', 'google/gemini 2.5', 'gemini-2.5-pro', 'google/gemini;rm', 'google/', '/gemini', 'GOOGLE/gemini-2.5']) {
     assert.equal(isValidOpenCodeModel(bad), false, bad);
   }
+});
+
+test('vertex hesap türü ve model adı doğrulama', () => {
+  const info = accountInfo('vertex');
+  assert.equal(info.connect, 'cloud');
+  assert.equal(info.defaultModel, 'gemini-2.5-flash');
+  assert.ok(isValidVertexModel(info.defaultModel));
+  for (const ok of ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash-001', 'gemini-2.5-flash-lite-preview-06-17', 'gemini_2.5']) {
+    assert.equal(isValidVertexModel(ok), true, ok);
+  }
+  for (const bad of ['', '   ', 'google/gemini-2.5-flash', '../evil', 'a..b', 'gemini-2.5?x=1', 'gemini 2.5', 'GEMINI-2.5', '-leading', 'a'.repeat(101)]) {
+    assert.equal(isValidVertexModel(bad), false, bad);
+  }
+});
+
+test('extractVertexText: geçerli, çok parçalı, düşünce parçalı, boş ve engellenmiş yanıtlar', () => {
+  assert.equal(
+    extractVertexText({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: '{"reply":"merhaba"}' }] } }] }),
+    '{"reply":"merhaba"}',
+  );
+  assert.equal(
+    extractVertexText({
+      candidates: [{
+        finishReason: 'STOP',
+        content: { parts: [{ thought: true, text: 'iç düşünce' }, { text: '{"reply":' }, { text: '"tamam"}' }] },
+      }],
+    }),
+    '{"reply":"tamam"}',
+  );
+  assert.throws(() => extractVertexText(null), /geçersiz yanıt/i);
+  assert.throws(() => extractVertexText({ candidates: [] }), /aday/i);
+  assert.throws(() => extractVertexText({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: '   ' }] } }] }), /boş yanıt/i);
+  assert.throws(
+    () => extractVertexText({ candidates: [{ finishReason: 'SAFETY', content: { parts: [{ text: 'kısmi' }] } }] }),
+    /SAFETY/,
+  );
+  assert.throws(
+    () => extractVertexText({ promptFeedback: { blockReason: 'SAFETY' }, candidates: [] }),
+    /SAFETY/,
+  );
 });
