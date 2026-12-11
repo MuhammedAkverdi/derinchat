@@ -1,0 +1,49 @@
+# Bulut AI Kurulumu (Supabase Edge Function + Google Cloud Vertex AI)
+
+Bulut AI etkinleştirildiğinde DerinAI 7/24 sunucusuz çalışır; kaptanın bilgisayarı kapalı olsa da mesajlar yanıtlanır. Vertex AI başarısız olursa iş kuyruğa geri bırakılır ve çalışır durumdaki AI köprüsü yedek hesapla devralır.
+
+## 1. Google Cloud servis hesabı
+1. Google Cloud projesinde **Vertex AI API** (`aiplatform.googleapis.com`) servisini etkinleştir.
+2. **IAM & Admin → Service Accounts** bölümünden yeni bir servis hesabı oluştur (örn. `derinchat-ai-worker`).
+3. Sadece **`Vertex AI User`** (`roles/aiplatform.user`) rolünü ver (fazla yetki verme).
+4. Servis hesabı için **JSON anahtarı** oluşturup indir. Bu dosyayı repoya asla koyma.
+
+## 2. Migration ve Edge Function
+1. `supabase/migrations/0006_cloud_ai.sql` migration'ını uygula (`supabase db push`).
+2. `ai-worker` fonksiyonunu dağıt (`--no-verify-jwt` ile; kimlik doğrulama `x-worker-secret` ile yapılır):
+   ```bash
+   supabase functions deploy ai-worker --no-verify-jwt
+   ```
+3. Rastgele güçlü bir sır üret (örn. `openssl rand -hex 32`) ve Edge Function gizli ayarlarını tanımla:
+   ```bash
+   supabase secrets set \
+     AI_WORKER_SECRET="<uretilen-guclu-sir>" \
+     VERTEX_PROJECT="<gcp-proje-id>" \
+     VERTEX_LOCATION="europe-west4" \
+     VERTEX_SA_JSON='{"type":"service_account",...}'
+   ```
+   > `VERTEX_LOCATION` varsayılanı `europe-west4`'tür.
+
+## 3. Supabase Vault değerleri
+Veritabanı tetikleyicisinin (`ai_job_cloud_dispatch`) fonksiyonu çağırabilmesi için Supabase SQL Editor'de Vault'a iki değer ekle:
+
+```sql
+select vault.create_secret(
+  'https://<proje-ref>.supabase.co/functions/v1/ai-worker',
+  'ai_worker_url'
+);
+select vault.create_secret(
+  '<uretilen-guclu-sir>',
+  'ai_worker_secret'
+);
+```
+
+> Bu iki değer tanımlı değilse tetikleyici sessizce hiçbir şey yapmaz; iş kuyrukta kalır ve 60 saniye sonra köprü tarafından alınabilir.
+
+## 4. DerinChat ayarları
+1. Web arayüzünde **Ayarlar → AI hesapları → Gemini – Google Cloud Vertex AI (bulut, 7/24)** seçip ekle (API anahtarı istenmez; varsayılan model `gemini-2.5-flash`).
+2. Hesabı **Ana AI yap**.
+3. İsteğe bağlı: köprüdeki bir hesabı (örn. ChatGPT / Codex) **Yedek yap**; Vertex AI hata verirse iş otomatik olarak köprüye devredilir.
+
+## 5. Maliyet koruması (önerilir)
+Google Cloud Console → **Billing → Budgets & alerts** bölümünden aylık bir bütçe sınırı (örn. $20 / %50-%90-%100 e-posta uyarısı) oluşturun. `gemini-2.5-flash` düşük maliyetlidir; beklenmedik kullanım artışlarını erken fark etmek için uyarı önemlidir.

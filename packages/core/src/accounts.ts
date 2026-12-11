@@ -4,18 +4,24 @@ import type { AccountKind } from './types.ts';
 export interface AccountKindInfo {
   kind: AccountKind;
   label: string;
-  /** Nasıl bağlanır: abonelik (köprü bilgisayarındaki oturum), oauth (tek tık), anahtar, yerel */
-  connect: 'subscription' | 'oauth' | 'key' | 'local' | 'none';
+  /** Nasıl bağlanır: bulut (7/24 sunucusuz), abonelik (köprü bilgisayarındaki oturum), oauth (tek tık), anahtar, yerel */
+  connect: 'cloud' | 'subscription' | 'oauth' | 'key' | 'local' | 'none';
   defaultModel: string;
   baseUrl?: string;
   note: string;
 }
+
+export const VERTEX_DEFAULT_MODEL = 'gemini-2.5-flash';
+export const VERTEX_MODEL_RE = /^[a-z0-9][a-z0-9._-]{0,99}$/;
+export const isValidVertexModel = (model: string): boolean => VERTEX_MODEL_RE.test(model) && !model.includes('..');
 
 export const OPENCODE_DEFAULT_MODEL = 'google/gemini-2.5-pro';
 export const OPENCODE_MODEL_RE = /^[a-z0-9-]+\/[A-Za-z0-9._-]+$/;
 export const isValidOpenCodeModel = (model: string): boolean => OPENCODE_MODEL_RE.test(model);
 
 export const ACCOUNT_KINDS: AccountKindInfo[] = [
+  { kind: 'vertex', label: 'Gemini – Google Cloud Vertex AI (bulut, 7/24)', connect: 'cloud', defaultModel: VERTEX_DEFAULT_MODEL,
+    note: 'Bulutta çalışır, bilgisayar açık olmasa da cevap verir. API anahtarı gerekmez; kimlik bilgisi Edge Function gizli ayarlarında tutulur.' },
   { kind: 'codex', label: 'ChatGPT hesabı (Codex)', connect: 'subscription', defaultModel: '',
     note: 'Köprünün çalıştığı bilgisayarda Codex CLI ChatGPT Plus/Pro hesabınla girişli olmalı (codex login). Ek ücret yok, aboneliğinden düşer.' },
   { kind: 'opencode', label: 'Gemini – Google AI Ultra (OpenCode)', connect: 'subscription', defaultModel: OPENCODE_DEFAULT_MODEL,

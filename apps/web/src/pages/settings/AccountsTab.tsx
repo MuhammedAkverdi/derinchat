@@ -1,8 +1,8 @@
 // AI hesapları: bağla, ana AI seç, yedek belirle
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Star, ShieldCheck, Trash2, KeyRound, LogIn, Laptop, FlaskConical, AlertTriangle, Info, Check } from 'lucide-react';
-import { ACCOUNT_KINDS, accountInfo, isValidOpenCodeModel, type AccountKind } from '@derinchat/core';
+import { Star, ShieldCheck, Trash2, KeyRound, LogIn, Laptop, FlaskConical, AlertTriangle, Info, Check, Cloud } from 'lucide-react';
+import { ACCOUNT_KINDS, accountInfo, isValidOpenCodeModel, isValidVertexModel, type AccountKind } from '@derinchat/core';
 import { supabase, errText } from '../../lib/supabase';
 import { useApp } from '../../state/app';
 import { addAccount } from '../../lib/accounts';
@@ -11,8 +11,8 @@ import { cx, relative } from '../../lib/format';
 import type { AiAccount, Bridge } from '../../lib/types';
 import { Badge, Button, Card, ConfirmButton, Field, Input, Modal, Spinner, useToast } from '../../components/ui';
 
-const connectIcon = { subscription: LogIn, oauth: LogIn, key: KeyRound, local: Laptop, none: FlaskConical } as const;
-const connectText = { subscription: 'Abonelik hesabı', oauth: 'Tek tıkla bağlan', key: 'API anahtarı', local: 'Yerel', none: 'Test' } as const;
+const connectIcon = { cloud: Cloud, subscription: LogIn, oauth: LogIn, key: KeyRound, local: Laptop, none: FlaskConical } as const;
+const connectText = { cloud: 'Bulut (7/24)', subscription: 'Abonelik hesabı', oauth: 'Tek tıkla bağlan', key: 'API anahtarı', local: 'Yerel', none: 'Test' } as const;
 
 export function AccountsTab() {
   const { team, on, aiStatus } = useApp();
@@ -54,16 +54,18 @@ export function AccountsTab() {
 
   if (!accounts) return <Spinner />;
 
+  const hasCloudMain = accounts.some(a => a.is_main && a.kind === 'vertex');
+
   return (<>
-    {!hasBridge && (
+    {!hasBridge && !hasCloudMain && (
       <div className="flex items-start gap-3 rounded-xl border border-warn/30 bg-warn-soft p-4 text-sm">
         <AlertTriangle className="mt-0.5 size-5 shrink-0 text-warn" />
         <div><p className="font-semibold text-ink">Önce AI köprüsünü kur</p>
-          <p className="mt-0.5 text-muted">DerinAI'ın cevapları köprü üzerinden üretilir ve hesap anahtarları köprünün şifreleme anahtarıyla saklanır. <Link to="/ayarlar/kopru" className="font-medium text-brand underline">Köprüyü kur</Link></p></div>
+          <p className="mt-0.5 text-muted">Köprü tabanlı hesaplar için AI köprüsü gerekir; bulut (Vertex AI) hesabı ise köprü olmadan 7/24 çalışır. <Link to="/ayarlar/kopru" className="font-medium text-brand underline">Köprüyü kur</Link></p></div>
       </div>
     )}
 
-    <Card title="Bağlı hesaplar" description={aiStatus?.online ? 'Köprü çevrimiçi. Ana AI her mesajda kullanılır; çalışmazsa yedekler sırayla denenir.' : 'Köprü şu an çevrimdışı; mesajlar sıraya alınır.'}>
+    <Card title="Bağlı hesaplar" description={hasCloudMain ? 'Bulut AI etkin (7/24). Bilgisayar açık olmasa da cevap verir; sorun olursa köprüdeki yedekler denenir.' : aiStatus?.online ? 'Köprü çevrimiçi. Ana AI her mesajda kullanılır; çalışmazsa yedekler sırayla denenir.' : 'Köprü şu an çevrimdışı; mesajlar sıraya alınır.'}>
       {accounts.length === 0 ? (
         <p className="text-sm text-muted">Henüz hesap yok. Hesap eklenene kadar DerinAI deneme modunda çalışır (gerçek AI değil, sadece "lazım/gerek" gibi kalıpları yakalar).</p>
       ) : (
@@ -96,7 +98,7 @@ export function AccountsTab() {
       <div className="grid gap-2.5 sm:grid-cols-2">
         {ACCOUNT_KINDS.map(k => {
           const I = connectIcon[k.connect];
-          const disabled = k.connect !== 'none' && !hasBridge;
+          const disabled = k.connect !== 'none' && k.connect !== 'cloud' && !hasBridge;
           return (
             <button key={k.kind} disabled={disabled} onClick={() => k.kind === 'openrouter' ? startOpenRouterLogin() : setAdding(k.kind)}
               className="flex items-start gap-3 rounded-xl border border-line p-3.5 text-left transition hover:border-brand/40 hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50">
@@ -154,6 +156,9 @@ function AddAccountModal({ kind, codexReady, opencodeReady, onClose, onDone }: {
       if (kind === 'opencode' && !isValidOpenCodeModel((model || info!.defaultModel).trim())) {
         throw new Error('Geçersiz OpenCode model kimliği (örn: google/gemini-2.5-pro).');
       }
+      if (kind === 'vertex' && !isValidVertexModel((model || info!.defaultModel).trim())) {
+        throw new Error('Geçersiz Vertex AI model adı (örn: gemini-2.5-flash).');
+      }
       await addAccount(team!.id, { kind: kind!, label, model, base_url: url, secret });
       onDone();
     } catch (e) { setErr(errText(e)); } finally { setBusy(false); }
@@ -164,6 +169,11 @@ function AddAccountModal({ kind, codexReady, opencodeReady, onClose, onDone }: {
       footer={<><Button variant="secondary" onClick={onClose}>Vazgeç</Button><Button onClick={save} loading={busy}>Bağla</Button></>}>
       <div className="grid gap-4">
         <p className="text-[13px] text-muted">{info.note}</p>
+        {kind === 'vertex' && (
+          <div className="rounded-lg bg-ok-soft px-3 py-2 text-[13px] text-ok">
+            Bulutta çalışır, bilgisayar açık olmasa da cevap verir. API anahtarı istenmez; servis hesabı Supabase Edge Function gizli ayarlarında saklanır.
+          </div>
+        )}
         {kind === 'codex' && (
           <div className={cx('rounded-lg px-3 py-2 text-[13px]', codexReady ? 'bg-ok-soft text-ok' : 'bg-warn-soft text-warn')}>
             {codexReady ? 'Köprü bilgisayarında Codex, ChatGPT hesabıyla girişli görünüyor.' : <>Köprü Codex girişini göremedi. Terminalde <code>codex login</code> (ChatGPT ile) çalıştırıp köprüyü yeniden başlat.</>}
@@ -177,7 +187,7 @@ function AddAccountModal({ kind, codexReady, opencodeReady, onClose, onDone }: {
           </div>
         )}
         <Field label="Görünen ad"><Input value={label} onChange={e => setLabel(e.target.value)} maxLength={60} /></Field>
-        {kind !== 'demo' && <Field label="Model" hint={kind === 'codex' ? 'Boş bırakırsan Codex\'in varsayılan modeli kullanılır.' : kind === 'opencode' ? 'Örn: google/gemini-2.5-pro' : undefined}><Input value={model} onChange={e => setModel(e.target.value)} className="font-mono text-[13px]" /></Field>}
+        {kind !== 'demo' && <Field label="Model" hint={kind === 'codex' ? 'Boş bırakırsan Codex\'in varsayılan modeli kullanılır.' : kind === 'opencode' ? 'Örn: google/gemini-2.5-pro' : kind === 'vertex' ? 'Örn: gemini-2.5-flash' : undefined}><Input value={model} onChange={e => setModel(e.target.value)} className="font-mono text-[13px]" /></Field>}
         {(kind === 'ollama' || kind === 'openai' || kind === 'gemini') && <Field label="Adres (base URL)"><Input value={url} onChange={e => setUrl(e.target.value)} className="font-mono text-[13px]" /></Field>}
         {info.connect === 'key' && (
           <Field label="API anahtarı" hint="Tarayıcında köprünün açık anahtarıyla şifrelenir; düz hali hiçbir yere kaydedilmez ve bir daha gösterilmez.">
