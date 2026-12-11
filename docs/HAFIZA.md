@@ -3,7 +3,9 @@
 Amaç: Ana AI istenen an değiştirilebilsin (ChatGPT, Claude, Gemini, OpenRouter, yerel model) ve hiçbir şey kaybolmasın.
 Bu yüzden hafıza modelde değil Supabase'de (Postgres) durur. Her AI çağrısından önce küçük bir
 **bağlam paketi** hazırlanır ve modele verilir. Kod: `supabase/migrations/0002_bridge.sql` (`bridge_claim_job`,
-`bridge_complete_job`, `private.memory_write`), `packages/core/src/prompt.ts`, `services/bridge/src/vault.ts`.
+`bridge_complete_job`, `private.memory_write`), `supabase/migrations/0008_memory_v2.sql`,
+`supabase/migrations/0009_memory_embeddings.sql`, `packages/core/src/prompt.ts`,
+`packages/core/src/retrieval.ts`, `supabase/functions/ai-worker/index.ts`, `services/bridge/src/vault.ts`.
 
 ## Nereden ders alındı
 
@@ -22,8 +24,26 @@ Bu yüzden hafıza modelde değil Supabase'de (Postgres) durur. Her AI çağrıs
 
 1. **Çekirdek**: `Takım profili` notu her istekte modele gider.
 2. **Devir notu**: `Sohbet özeti: <ad>` kişiye özeldir; eski mesajlar bağlamdan düşse de özet kalır.
-3. **Arşiv**: `fact`, `decision`, `project`, `person`, `preference` notları mesajdaki kelimelerle aranır
-   (`to_tsvector('turkish', …)` + önek eşleşmesi).
+3. **Arşiv**: `fact`, `decision`, `project`, `person`, `preference` notları mesajdaki kelimelerle ve anlam benzerliğiyle aranır
+   (ağırlıklı Türkçe tam metin araması + `pgvector` hibrit anlamsal arama).
+
+## Hafıza v2
+
+`supabase/migrations/0008_memory_v2.sql` ile not yapısı ve Türkçe metin araması güçlendirildi:
+
+- **Diğer adlar (`aliases`)**: Notlara alternatif adlar/kısaltmalar eklenebilir; mesajda geçen bir diğer ad da notu eşleştirir.
+- **Gözden geçirme tarihi (`review_at`)**: Notlara güncelliğini kontrol etmek için isteğe bağlı bir gözden geçirme tarihi atanabilir.
+- **Ağırlıklı Türkçe FTS tetikleyicisi**: `fts` sütunu her ekleme/güncellemede tetikleyici ile ağırlıklı olarak güncellenir: **`A` = başlık + diğer adlar (`aliases`), `B` = etiketler (`tags`), `C` = gövde (`body`)**.
+
+## Hibrit anlamsal arama (Paket 2)
+
+Kelime eşleşmesi olmasa bile ilgili notları bulabilmek için metin araması vektör aramasıyla birleştirildi
+(`supabase/migrations/0009_memory_embeddings.sql`, `packages/core/src/retrieval.ts`, `supabase/functions/ai-worker/index.ts`):
+
+- **Vektör indeksi ve model**: `pgvector` uzantısı ile notlar `vector(768)` olarak saklanır ve **HNSW cosine** indeksiyle aranır. Vektörler Google Cloud Vertex AI **`gemini-embedding-001`** modeliyle üretilir.
+- **Reciprocal Rank Fusion (`RRF_K = 60`)**: Ağırlıklı Türkçe tam metin araması ile vektör aramasından gelen sonuçlar `RRF_K = 60` sabitiyle birleştirilip sıralanır.
+- **Abstain eşiği (`0.55`)**: Cosine benzerliği **`0.55`** eşiğinin altında kalan zayıf vektör eşleşmeleri elenir; ilgisiz notların bağlamı kirletmesi önlenir.
+- **Otomatik vektörleme ve `backfill`**: Normal sohbetlerde yeni eklenen veya güncellenen notlar arka planda otomatik olarak vektörlenir. Eski notlar için `ai-worker` üzerinden `backfill` çalıştırılabilir.
 
 ## Kurallar
 
@@ -36,5 +56,4 @@ Bu yüzden hafıza modelde değil Supabase'de (Postgres) durur. Her AI çağrıs
 
 ## Sonraki adımlar
 
-- pgvector ile anlam araması (kelime eşleşmesi olmadan da ilgili notu bulmak)
 - Kasadan geri okuma: Obsidian'da düzenlenen notların hafızaya geri dönmesi (şimdilik tek yönlü)

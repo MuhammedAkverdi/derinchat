@@ -12,8 +12,17 @@ import {
   isThinkingConfigError,
   resolveThinkingLevel,
   VERTEX_DEFAULT_MODEL,
+  VERTEX_DEFAULT_EMBED_MODEL,
+  VERTEX_EMBED_DIMENSIONS,
+  resolveEmbedLocation,
+  buildVertexEmbedRequest,
+  extractVertexEmbedding,
+  formatPgVector,
+  buildNoteEmbeddingText,
   type ClaimedJob,
+  type NoteLite,
   type PromptPack,
+  type VertexEmbedTaskType,
   type VertexThinkingLevel,
 } from '../../../packages/core/src/index.ts';
 
@@ -21,6 +30,21 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const GCP_ID_RE = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const TOKEN_TTL_MS = 50 * 60 * 1000;
 const VERTEX_TIMEOUT_MS = 90_000;
+const VERTEX_QUERY_EMBED_TIMEOUT_MS = 5_000;
+const VERTEX_DOC_EMBED_TIMEOUT_MS = 12_000;
+const EMBED_BATCH_CONCURRENCY = 3;
+
+type DbClient = ReturnType<typeof createClient>;
+
+interface UnembeddedNoteRow {
+  id: string;
+  team_id: string;
+  kind: string;
+  title: string;
+  body: string;
+  tags: string[] | null;
+  aliases: string[] | null;
+}
 
 interface ServiceAccount {
   client_email: string;
@@ -114,6 +138,24 @@ function loadVertexConfig(): {
   }
 
   return { sa, project, location, thinkingLevel };
+}
+
+function loadEmbedConfig(): {
+  sa: ServiceAccount;
+  project: string;
+  embedLocation: string;
+  embedModel: string;
+} {
+  const { sa, project, location } = loadVertexConfig();
+  const embedLocation = resolveEmbedLocation(Deno.env.get('VERTEX_EMBED_LOCATION'), location);
+  if (!GCP_ID_RE.test(embedLocation)) throw new Error('Geçersiz VERTEX_EMBED_LOCATION değeri');
+
+  const embedModel = Deno.env.get('VERTEX_EMBED_MODEL')?.trim() || VERTEX_DEFAULT_EMBED_MODEL;
+  if (!isValidVertexModel(embedModel)) {
+    throw new Error(`Geçersiz VERTEX_EMBED_MODEL değeri: ${embedModel}`);
+  }
+
+  return { sa, project, embedLocation, embedModel };
 }
 
 async function getAccessToken(sa: ServiceAccount): Promise<string> {
@@ -221,6 +263,121 @@ async function callVertex(pack: PromptPack, model: string, options?: { jsonMode?
   return extractVertexText(data);
 }
 
+async function callVertexEmbed(
+  content: string,
+  taskType: VertexEmbedTaskType,
+  title?: string,
+  timeoutMs?: number,
+): Promise<number[]> {
+  const { sa, project, embedLocation, embedModel } = loadEmbedConfig();
+  const token = await getAccessToken(sa);
+  const url = `https://${embedLocation}-aiplatform.googleapis.com/v1/projects/${project}/locations/${embedLocation}/publishers/google/models/${embedModel}:predict`;
+  const effectiveTimeout = timeoutMs ?? (taskType === 'RETRIEVAL_QUERY' ? VERTEX_QUERY_EMBED_TIMEOUT_MS : VERTEX_DOC_EMBED_TIMEOUT_MS);
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${token}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify(
+      buildVertexEmbedRequest(content, taskType, {
+        title,
+        outputDimensionality: VERTEX_EMBED_DIMENSIONS,
+      }),
+    ),
+    signal: AbortSignal.timeout(effectiveTimeout),
+  });
+
+  const text = await res.text();
+  if (!res.ok) {
+    if (res.status === 401) cachedToken = null;
+    throw new Error(`Vertex AI embedding hatası ${res.status}: ${text.slice(0, 300)}`);
+  }
+
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error('Vertex AI embedding yanıtı geçerli JSON değil');
+  }
+  return extractVertexEmbedding(data, VERTEX_EMBED_DIMENSIONS);
+}
+
+async function embedMissingNotes(
+  db: DbClient,
+  teamId: string | null,
+  limit: number,
+  budgetMs = 60_000,
+): Promise<{ embedded: number; failed: number; remaining: number }> {
+  const safeLimit = Math.min(50, Math.max(1, Math.trunc(limit)));
+  const deadline = Date.now() + Math.max(5_000, budgetMs);
+  const { sa, embedModel } = loadEmbedConfig();
+  await getAccessToken(sa);
+
+  const { data: rowsRaw, error: listErr } = await db.rpc('cloud_list_unembedded_notes', {
+    t: teamId,
+    max_rows: safeLimit,
+  });
+  if (listErr) {
+    throw new Error(`Gömülmemiş notlar listelenemedi: ${listErr.message}`);
+  }
+
+  const rows = Array.isArray(rowsRaw) ? (rowsRaw as UnembeddedNoteRow[]) : [];
+  let embedded = 0;
+  let failed = 0;
+
+  for (let i = 0; i < rows.length; i += EMBED_BATCH_CONCURRENCY) {
+    if (Date.now() >= deadline) {
+      console.warn('embedMissingNotes deadline reached, stopping batch early');
+      break;
+    }
+    const chunk = rows.slice(i, i + EMBED_BATCH_CONCURRENCY);
+    await Promise.all(chunk.map(async (note) => {
+      try {
+        const text = buildNoteEmbeddingText(note);
+        const vec = await callVertexEmbed(text, 'RETRIEVAL_DOCUMENT', note.title, VERTEX_DOC_EMBED_TIMEOUT_MS);
+        const vecStr = formatPgVector(vec, VERTEX_EMBED_DIMENSIONS);
+        const { data: updated, error: setErr } = await db.rpc('cloud_set_note_embedding', {
+          note_id: note.id,
+          vec: vecStr,
+          model_name: embedModel,
+        });
+        if (setErr) {
+          console.warn(`cloud_set_note_embedding failed (${note.id}):`, setErr.message);
+          failed++;
+        } else if (updated === false) {
+          console.warn(`cloud_set_note_embedding returned false (${note.id})`);
+          failed++;
+        } else {
+          embedded++;
+        }
+      } catch (err) {
+        console.warn(
+          `embed note failed (${note.id}):`,
+          err instanceof Error ? err.message : String(err),
+        );
+        failed++;
+      }
+    }));
+  }
+
+  let remaining = 0;
+  if (rows.length > 0) {
+    const { data: remRaw, error: remErr } = await db.rpc('cloud_list_unembedded_notes', {
+      t: teamId,
+      max_rows: 50,
+    });
+    if (!remErr && Array.isArray(remRaw)) {
+      remaining = remRaw.length;
+    } else {
+      remaining = Math.max(0, rows.length - embedded);
+    }
+  }
+
+  return { embedded, failed, remaining };
+}
+
 function shortTitle(msg: string): string {
   const words = msg.replace(/@derinai/gi, '').replace(/[^\p{L}\p{N}\s'-]/gu, ' ').split(/\s+/).filter(Boolean).slice(0, 5).join(' ');
   return words ? words.charAt(0).toLocaleUpperCase('tr') + words.slice(1) : 'Sohbet';
@@ -257,6 +414,30 @@ async function processJob(supabaseUrl: string, serviceRoleKey: string, jobId: st
   const model = (acc?.model?.trim() || VERTEX_DEFAULT_MODEL);
 
   try {
+    const trimmedMessage = (claimed.message ?? '').trim();
+    if (trimmedMessage.length >= 3) {
+      try {
+        const qVec = await callVertexEmbed(trimmedMessage, 'RETRIEVAL_QUERY');
+        const qVecStr = formatPgVector(qVec, VERTEX_EMBED_DIMENSIONS);
+        const { data: hybridNotes, error: searchErr } = await db.rpc('cloud_search_memory', {
+          t: claimed.team.id,
+          requester: claimed.user.id,
+          msg: claimed.message,
+          query_embedding: qVecStr,
+        });
+        if (searchErr) {
+          console.warn('cloud_search_memory failed, falling back to FTS:', searchErr.message);
+        } else if (Array.isArray(hybridNotes)) {
+          claimed.related_notes = hybridNotes as NoteLite[];
+        }
+      } catch (embErr) {
+        console.warn(
+          'hybrid search fallback to FTS:',
+          embErr instanceof Error ? embErr.message : String(embErr),
+        );
+      }
+    }
+
     const pack = buildPrompt(claimed);
     const raw = await callVertex(pack, model);
     const res = parseResult(raw);
@@ -290,6 +471,15 @@ async function processJob(supabaseUrl: string, serviceRoleKey: string, jobId: st
       } catch (sumErr) {
         console.warn('summary refresh failed:', sumErr instanceof Error ? sumErr.message : String(sumErr));
       }
+    }
+
+    try {
+      await embedMissingNotes(db, claimed.team.id, 5, 20_000);
+    } catch (bgEmbErr) {
+      console.warn(
+        'background note embedding failed:',
+        bgEmbErr instanceof Error ? bgEmbErr.message : String(bgEmbErr),
+      );
     }
   } catch (e: unknown) {
     const errMsg = e instanceof Error ? e.message : String(e);
@@ -346,13 +536,54 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: 'Unauthorized' }, 401);
   }
 
-  let jobId = '';
+  let body: { action?: unknown; team_id?: unknown; limit?: unknown; job_id?: unknown };
   try {
-    const body = await req.json() as { job_id?: unknown };
-    jobId = typeof body?.job_id === 'string' ? body.job_id.trim() : '';
+    const parsed = await req.json();
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return jsonResponse({ error: 'Invalid JSON body' }, 400);
+    }
+    body = parsed as { action?: unknown; team_id?: unknown; limit?: unknown; job_id?: unknown };
   } catch {
     return jsonResponse({ error: 'Invalid JSON body' }, 400);
   }
+
+  if (body.action === 'backfill') {
+    let teamId: string | null = null;
+    if (body.team_id !== undefined && body.team_id !== null && body.team_id !== '') {
+      if (typeof body.team_id !== 'string' || !UUID_RE.test(body.team_id.trim())) {
+        return jsonResponse({ error: 'Invalid team_id' }, 400);
+      }
+      teamId = body.team_id.trim();
+    }
+
+    let limit = 20;
+    if (body.limit !== undefined && body.limit !== null) {
+      const n = typeof body.limit === 'number' ? body.limit : Number(body.limit);
+      if (Number.isFinite(n)) {
+        limit = Math.min(25, Math.max(1, Math.trunc(n)));
+      }
+    }
+
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')?.trim();
+    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')?.trim();
+    if (!supabaseUrl || !serviceRoleKey) {
+      return jsonResponse({ error: 'Supabase credentials not configured' }, 500);
+    }
+
+    const db = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    try {
+      const stats = await embedMissingNotes(db, teamId, limit);
+      return jsonResponse({ ok: true, action: 'backfill', ...stats }, 200);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error('ai-worker backfill error:', msg);
+      return jsonResponse({ error: msg.slice(0, 250) }, 500);
+    }
+  }
+
+  const jobId = typeof body.job_id === 'string' ? body.job_id.trim() : '';
   if (!UUID_RE.test(jobId)) {
     return jsonResponse({ error: 'Invalid job_id' }, 400);
   }
