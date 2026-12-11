@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { parseResult } from './parse.ts';
 import { alternate, buildPrompt, buildFlatPrompt } from './prompt.ts';
 import { generateBridgeKeys, encryptSecret, decryptSecret } from './crypto.ts';
-import { accountInfo, isValidOpenCodeModel, isValidVertexModel } from './accounts.ts';
+import { accountInfo, isValidOpenCodeModel, isValidVertexModel, VERTEX_DEFAULT_MODEL } from './accounts.ts';
 import { extractVertexText } from './vertex.ts';
 import type { ClaimedJob } from './types.ts';
 
@@ -71,9 +71,10 @@ test('opencode hesap türü ve model kimliği doğrulama', () => {
 test('vertex hesap türü ve model adı doğrulama', () => {
   const info = accountInfo('vertex');
   assert.equal(info.connect, 'cloud');
-  assert.equal(info.defaultModel, 'gemini-2.5-flash');
+  assert.equal(VERTEX_DEFAULT_MODEL, 'gemini-3.5-flash');
+  assert.equal(info.defaultModel, 'gemini-3.5-flash');
   assert.ok(isValidVertexModel(info.defaultModel));
-  for (const ok of ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash-001', 'gemini-2.5-flash-lite-preview-06-17', 'gemini_2.5']) {
+  for (const ok of ['gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash-001', 'gemini-2.5-flash-lite-preview-06-17', 'gemini_2.5']) {
     assert.equal(isValidVertexModel(ok), true, ok);
   }
   for (const bad of ['', '   ', 'google/gemini-2.5-flash', '../evil', 'a..b', 'gemini-2.5?x=1', 'gemini 2.5', 'GEMINI-2.5', '-leading', 'a'.repeat(101)]) {

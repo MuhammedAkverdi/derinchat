@@ -11,7 +11,7 @@ export interface AccountKindInfo {
   note: string;
 }
 
-export const VERTEX_DEFAULT_MODEL = 'gemini-2.5-flash';
+export const VERTEX_DEFAULT_MODEL = 'gemini-3.5-flash';
 export const VERTEX_MODEL_RE = /^[a-z0-9][a-z0-9._-]{0,99}$/;
 export const isValidVertexModel = (model: string): boolean => VERTEX_MODEL_RE.test(model) && !model.includes('..');
 

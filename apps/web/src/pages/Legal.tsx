@@ -110,8 +110,10 @@ export function PrivacyPage() {
             verileri Avrupa Birliği (Frankfurt, Almanya) bölgesindeki <strong>Supabase</strong> sunucularında saklanır.
           </li>
           <li>
-            <strong>Yapay zeka işleme:</strong> DerinAI istekleri varsayılan olarak Avrupa Birliği bölgesindeki
-            (<code>europe-west4</code>) <strong>Google Cloud Vertex AI</strong> altyapısı üzerinden işlenir.
+            <strong>Yapay zeka işleme:</strong> DerinAI istekleri <strong>Google Cloud Vertex AI</strong> üzerinden
+            işlenir ve Google&apos;ın küresel (<code>global</code>) altyapısında (AB dışı dahil) işlenebilir. Yanıt
+            üretimi amacıyla mesaj içerikleri bu kapsamda Google&apos;a iletilir. Google&apos;ın beyanına göre,
+            Vertex AI veri koşulları gereği müşteri verileri model eğitiminde kullanılmaz.
           </li>
           <li>
             <strong>Takımın bağladığı AI hesapları (isteğe bağlı):</strong> Takım kaptanı kendi <strong>ChatGPT</strong> veya{' '}
@@ -123,9 +125,10 @@ export function PrivacyPage() {
 
       <Section title="4. Yurt dışına veri aktarımı">
         <p>
-          Altyapımız Avrupa Birliği bölgesindeki bulut sunucularında (Supabase Frankfurt ve Google Cloud Vertex AI{' '}
-          <code>europe-west4</code>) ve isteğe bağlı olarak bağlanan ChatGPT/Gemini servislerinde çalıştığı için
-          verilerin yurt dışında işlenir. Kayıt sırasında bu aktarım için açık rızan alınır.
+          Altyapımız Avrupa Birliği bölgesindeki bulut sunucularında (Supabase Frankfurt), Google&apos;ın küresel
+          altyapısında (AB dışı dahil) çalışan <strong>Google Cloud Vertex AI</strong> servisinde ve isteğe bağlı
+          olarak bağlanan ChatGPT/Gemini servislerinde çalıştığı için verilerin AB dışı dahil yurt dışında işlenir.
+          Kayıt sırasında bu aktarım için açık rızan alınır.
         </p>
       </Section>
 
@@ -183,15 +186,16 @@ export function KvkkPage() {
       <Section title="4. Yurt Dışına Aktarım ve Açık Rıza">
         <p>
           DerinChat verileri Avrupa Birliği bölgesindeki <strong>Supabase</strong> (Frankfurt) sunucularında
-          barındırılır. Yapay zeka yanıtları Avrupa Birliği bölgesindeki (<code>europe-west4</code>){' '}
-          <strong>Google Cloud Vertex AI</strong> üzerinden işlenir; takımın isteğe bağlı olarak kendi{' '}
-          <strong>ChatGPT</strong> veya <strong>Gemini</strong> hesabını bağlaması durumunda ilgili AI istekleri
-          bu sağlayıcıların sunucularına aktarılır.
+          barındırılır. Yapay zeka yanıtları <strong>Google Cloud Vertex AI</strong> üzerinden işlenir ve
+          Google&apos;ın küresel altyapısında (AB dışı dahil) işlenebilir; mesaj içerikleri bu amaçla Google&apos;a
+          iletilir (Google&apos;ın beyanına göre Vertex AI veri koşulları gereği müşteri verileri model eğitiminde
+          kullanılmaz). Takımın isteğe bağlı olarak kendi <strong>ChatGPT</strong> veya <strong>Gemini</strong>{' '}
+          hesabını bağlaması durumunda ilgili AI istekleri bu sağlayıcıların sunucularına aktarılır.
         </p>
         <p>
-          KVKK'nın 9. maddesi uyarınca kişisel verilerinin yurt dışındaki bu hizmet sağlayıcılara aktarılması
-          kayıt sırasında verdiğin <strong>açık rızaya</strong> dayanır. Açık rızanı dilediğin zaman geri çekebilir
-          ve hesabının silinmesini talep edebilirsin.
+          KVKK&apos;nın 9. maddesi uyarınca kişisel verilerinin AB dışı dahil yurt dışındaki bu hizmet sağlayıcılara
+          aktarılması kayıt sırasında verdiğin <strong>açık rızaya</strong> dayanır. Açık rızanı dilediğin zaman geri
+          çekebilir ve hesabının silinmesini talep edebilirsin.
         </p>
       </Section>
 
