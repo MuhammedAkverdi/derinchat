@@ -1,7 +1,7 @@
 -- Bulut AI: Vertex AI (Gemini) hesap türü, ortak iş paketleme/tamamlama yardımcıları,
 -- service_role bulut RPC'leri ve pg_net + Vault tetikleyicisi.
 
-create extension if not exists pg_net;
+create extension if not exists pg_net with schema extensions;
 
 -- 1) ai_accounts.kind kısıtına 'vertex' ekle (mevcut tüm türler korunur)
 alter table public.ai_accounts drop constraint if exists ai_accounts_kind_check;
@@ -181,7 +181,7 @@ language plpgsql security definer set search_path = '' as $$
 declare
   j public.ai_jobs;
 begin
-  select * into j from public.ai_jobs where id = job and status = 'running' for update;
+  select * into j from public.ai_jobs where id = job and status = 'running' and bridge_id is null for update;
   if j.id is null then raise exception 'İş bulunamadı ya da zaten bitti'; end if;
   return private.complete_job(j, result);
 end $$;
@@ -213,6 +213,10 @@ begin
     return new;
   end if;
 
+  if not exists (select 1 from pg_catalog.pg_namespace where nspname = 'net') then
+    return new;
+  end if;
+
   begin
     select decrypted_secret into worker_url
       from vault.decrypted_secrets where name = 'ai_worker_url' limit 1;
@@ -233,7 +237,8 @@ begin
       'Content-Type', 'application/json',
       'x-worker-secret', worker_secret
     ),
-    body := jsonb_build_object('job_id', new.id)
+    body := jsonb_build_object('job_id', new.id),
+    timeout_milliseconds := 10000
   );
   return new;
 exception when others then

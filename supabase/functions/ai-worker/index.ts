@@ -33,11 +33,14 @@ function jsonResponse(body: Record<string, unknown>, status = 200): Response {
   });
 }
 
-function timingSafeEqual(a: string, b: string): boolean {
+async function timingSafeEqual(a: string, b: string): Promise<boolean> {
   const enc = new TextEncoder();
-  const ab = enc.encode(a);
-  const bb = enc.encode(b);
-  if (ab.length !== bb.length) return false;
+  const [ha, hb] = await Promise.all([
+    crypto.subtle.digest('SHA-256', enc.encode(a)),
+    crypto.subtle.digest('SHA-256', enc.encode(b)),
+  ]);
+  const ab = new Uint8Array(ha);
+  const bb = new Uint8Array(hb);
   let diff = 0;
   for (let i = 0; i < ab.length; i++) diff |= ab[i] ^ bb[i];
   return diff === 0;
@@ -194,49 +197,22 @@ function shortTitle(msg: string): string {
   return words ? words.charAt(0).toLocaleUpperCase('tr') + words.slice(1) : 'Sohbet';
 }
 
-Deno.serve(async (req: Request) => {
-  if (req.method !== 'POST') {
-    return jsonResponse({ error: 'Method not allowed' }, 405);
-  }
+interface EdgeRuntimeLike {
+  waitUntil?: (promise: Promise<unknown>) => void;
+}
 
-  // Fail-closed sır kontrolü: ortam değişkeni yoksa 500 ve hiçbir iş yapma
-  const expectedSecret = Deno.env.get('AI_WORKER_SECRET')?.trim();
-  if (!expectedSecret) {
-    return jsonResponse({ error: 'Worker secret not configured' }, 500);
-  }
-
-  const providedSecret = req.headers.get('x-worker-secret') ?? '';
-  if (!providedSecret || !timingSafeEqual(providedSecret, expectedSecret)) {
-    return jsonResponse({ error: 'Unauthorized' }, 401);
-  }
-
-  let jobId = '';
-  try {
-    const body = await req.json() as { job_id?: unknown };
-    jobId = typeof body?.job_id === 'string' ? body.job_id.trim() : '';
-  } catch {
-    return jsonResponse({ error: 'Invalid JSON body' }, 400);
-  }
-  if (!UUID_RE.test(jobId)) {
-    return jsonResponse({ error: 'Invalid job_id' }, 400);
-  }
-
-  const supabaseUrl = Deno.env.get('SUPABASE_URL')?.trim();
-  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')?.trim();
-  if (!supabaseUrl || !serviceRoleKey) {
-    return jsonResponse({ error: 'Supabase credentials not configured' }, 500);
-  }
-
+async function processJob(supabaseUrl: string, serviceRoleKey: string, jobId: string): Promise<void> {
   const db = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
   const { data: claimedRaw, error: claimErr } = await db.rpc('cloud_claim_job', { job: jobId });
   if (claimErr) {
-    return jsonResponse({ error: `Claim failed: ${claimErr.message}` }, 500);
+    console.error('ai-worker claim failed:', claimErr.message);
+    return;
   }
   if (!claimedRaw) {
-    return jsonResponse({ ok: true, skipped: true }, 200);
+    return;
   }
 
   const claimed = claimedRaw as ClaimedJob;
@@ -259,7 +235,7 @@ Deno.serve(async (req: Request) => {
       res.title = shortTitle(claimed.message);
     }
 
-    const { data: completed, error: compErr } = await db.rpc('cloud_complete_job', {
+    const { error: compErr } = await db.rpc('cloud_complete_job', {
       job: jobId,
       result: { ...res, provider: providerLabel, error: false },
     });
@@ -268,7 +244,6 @@ Deno.serve(async (req: Request) => {
     if (acc?.id) {
       await db.from('ai_accounts').update({ last_error: null }).eq('id', acc.id);
     }
-    return jsonResponse({ ok: true, added: completed?.added?.length ?? 0 }, 200);
   } catch (e: unknown) {
     const errMsg = e instanceof Error ? e.message : String(e);
     if (acc?.id) {
@@ -290,8 +265,9 @@ Deno.serve(async (req: Request) => {
         .from('ai_jobs')
         .update({ status: 'queued', error: errMsg.slice(0, 500) })
         .eq('id', jobId)
-        .eq('status', 'running');
-      return jsonResponse({ ok: false, requeued: true, error: errMsg.slice(0, 300) }, 200);
+        .eq('status', 'running')
+        .is('bridge_id', null);
+      return;
     }
 
     await db.rpc('cloud_complete_job', {
@@ -304,6 +280,52 @@ Deno.serve(async (req: Request) => {
         error: true,
       },
     });
-    return jsonResponse({ ok: false, error: errMsg.slice(0, 300) }, 200);
   }
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method !== 'POST') {
+    return jsonResponse({ error: 'Method not allowed' }, 405);
+  }
+
+  // Fail-closed sır kontrolü: ortam değişkeni yoksa 500 ve hiçbir iş yapma
+  const expectedSecret = Deno.env.get('AI_WORKER_SECRET')?.trim();
+  if (!expectedSecret) {
+    return jsonResponse({ error: 'Worker secret not configured' }, 500);
+  }
+
+  const providedSecret = req.headers.get('x-worker-secret') ?? '';
+  if (!providedSecret || !(await timingSafeEqual(providedSecret, expectedSecret))) {
+    return jsonResponse({ error: 'Unauthorized' }, 401);
+  }
+
+  let jobId = '';
+  try {
+    const body = await req.json() as { job_id?: unknown };
+    jobId = typeof body?.job_id === 'string' ? body.job_id.trim() : '';
+  } catch {
+    return jsonResponse({ error: 'Invalid JSON body' }, 400);
+  }
+  if (!UUID_RE.test(jobId)) {
+    return jsonResponse({ error: 'Invalid job_id' }, 400);
+  }
+
+  const supabaseUrl = Deno.env.get('SUPABASE_URL')?.trim();
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')?.trim();
+  if (!supabaseUrl || !serviceRoleKey) {
+    return jsonResponse({ error: 'Supabase credentials not configured' }, 500);
+  }
+
+  const work = processJob(supabaseUrl, serviceRoleKey, jobId).catch((e: unknown) => {
+    console.error('ai-worker unexpected error:', e instanceof Error ? e.message : String(e));
+  });
+
+  const edgeRuntime = (globalThis as unknown as { EdgeRuntime?: EdgeRuntimeLike }).EdgeRuntime;
+  if (typeof edgeRuntime?.waitUntil === 'function') {
+    edgeRuntime.waitUntil(work);
+  } else {
+    await work;
+  }
+
+  return jsonResponse({ ok: true, accepted: true, job_id: jobId }, 202);
 });

@@ -10,7 +10,7 @@ Bulut AI etkinleştirildiğinde DerinAI 7/24 sunucusuz çalışır; kaptanın bi
 
 ## 2. Migration ve Edge Function
 1. `supabase/migrations/0006_cloud_ai.sql` migration'ını uygula (`supabase db push`).
-2. `ai-worker` fonksiyonunu dağıt (`--no-verify-jwt` ile; kimlik doğrulama `x-worker-secret` ile yapılır):
+2. `ai-worker` fonksiyonunu `--no-verify-jwt` bayrağıyla dağıt (`pg_net` tetikleyicisi Supabase JWT göndermez; fonksiyonun kimlik doğrulaması `x-worker-secret` başlığıyla fail-closed olarak yapılır):
    ```bash
    supabase functions deploy ai-worker --no-verify-jwt
    ```

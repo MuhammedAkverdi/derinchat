@@ -9,10 +9,11 @@ import path from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 import {
   SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUMMARY_PROMPT, buildPrompt, buildFlatPrompt, parseResult,
-  generateBridgeKeys, decryptSecret, type ClaimedJob, type AccountKind,
+  generateBridgeKeys, decryptSecret, type ClaimedJob,
 } from '@derinchat/core';
 import { runProvider, codexStatus, opencodeStatus, ollamaStatus, type ResolvedAccount } from './providers.ts';
 import { writeVault } from './vault.ts';
+import { chain, type Account } from './chain.ts';
 
 const VERSION = '0.2.0';
 const HOME = process.env.DERINCHAT_BRIDGE_HOME || path.join(os.homedir(), '.derinchat-bridge');
@@ -41,7 +42,6 @@ async function loadConfig(): Promise<Config> {
 const cfg = await loadConfig();
 const db = createClient(cfg.url, cfg.key, { auth: { persistSession: false, autoRefreshToken: false } });
 
-interface Account { id: string; kind: AccountKind; label: string; model: string; base_url: string | null; secret_enc: string | null; is_main: boolean; is_fallback: boolean }
 let accounts: Account[] = [];
 let teamName = '';
 let teamId = '';
@@ -78,19 +78,22 @@ async function resolve(acc: Account): Promise<ResolvedAccount> {
   return { id: acc.id, kind: acc.kind, label: acc.label, model: acc.model, base_url: acc.base_url, secret };
 }
 
-function chain(): Account[] {
-  const main = accounts.find(a => a.is_main);
-  const fallbacks = accounts.filter(a => a.is_fallback && !a.is_main);
-  const list = [main, ...fallbacks].filter(Boolean) as Account[];
-  return list.length ? list : [{ id: 'demo', kind: 'demo', label: 'Deneme modu', model: '', base_url: null, secret_enc: null, is_main: true, is_fallback: false }];
-}
-
 async function handle(job: ClaimedJob) {
   const t0 = Date.now();
   const pack = buildPrompt(job);
   const flat = buildFlatPrompt(job);
+  const resolved = chain(accounts);
+  if (!resolved.ok) {
+    log(`✗ ${resolved.error}`);
+    await db.rpc('bridge_complete_job', {
+      tok: cfg.token,
+      job: job.job.id,
+      result: { reply: resolved.error, todos: [], memory: [], provider: 'köprü', error: true },
+    });
+    return;
+  }
   let lastErr = '';
-  for (const acc of chain()) {
+  for (const acc of resolved.accounts) {
     try {
       const raw = await runProvider(await resolve(acc), pack, flat);
       const res = parseResult(raw);

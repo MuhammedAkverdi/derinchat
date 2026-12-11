@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { runProvider, runOpenCode, opencodeStatus, parseOpenCodeOutput, type ResolvedAccount } from './providers.ts';
 import { writeVault, type VaultNote } from './vault.ts';
+import { chain, type Account } from './chain.ts';
 import { parseResult } from '@derinchat/core';
 
 test('deneme modu mesajdan todo çıkarır', async () => {
@@ -111,4 +112,33 @@ test('opencodeStatus: girişli ve girişsiz durumlar', async () => {
   const r2 = await opencodeStatus(withAuth.fn);
   assert.equal(r2.ok, true);
   assert.match(r2.detail, /google/i);
+});
+
+test('chain: vertex ana hesap ve yedek davranışı', () => {
+  const mk = (id: string, kind: Account['kind'], is_main: boolean, is_fallback: boolean): Account => ({
+    id, kind, label: id, model: '', base_url: null, secret_enc: null, is_main, is_fallback,
+  });
+
+  // vertex ana + yedek yok -> hata (demo değil)
+  const noFallback = chain([mk('v1', 'vertex', true, false)]);
+  assert.deepEqual(noFallback, { ok: false, error: 'Bulut AI çalışmadı ve yedek hesap yok' });
+
+  // vertex ana + codex yedek -> [codex]
+  const codex = mk('c1', 'codex', false, true);
+  const withCodex = chain([mk('v1', 'vertex', true, false), codex]);
+  assert.equal(withCodex.ok, true);
+  if (withCodex.ok) assert.deepEqual(withCodex.accounts, [codex]);
+
+  // vertex yok -> eski davranış (ana + yedekler; hiç hesap yoksa demo)
+  const openai = mk('o1', 'openai', true, false);
+  const normal = chain([openai, codex]);
+  assert.equal(normal.ok, true);
+  if (normal.ok) assert.deepEqual(normal.accounts, [openai, codex]);
+
+  const empty = chain([]);
+  assert.equal(empty.ok, true);
+  if (empty.ok) {
+    assert.equal(empty.accounts.length, 1);
+    assert.equal(empty.accounts[0].kind, 'demo');
+  }
 });
