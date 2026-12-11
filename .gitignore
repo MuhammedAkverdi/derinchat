@@ -10,3 +10,6 @@ data/
 .turbo/
 *.log
 .vercel
+supabase/.temp/
+orchestrator/
+
