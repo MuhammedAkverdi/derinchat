@@ -1,6 +1,7 @@
 // Todo sekmesi: açık/bitti, herkes/benimkiler, ekle, işaretle, sil
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Alert, FlatList, Pressable, Text, TextInput, View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase, errText } from '../../lib/supabase';
 import { useApp, type Todo } from '../../state/app';
@@ -11,9 +12,16 @@ export default function TodoScreen() {
   const c = useColors();
   const { todos, authors, session, role, profiles, team } = useApp();
   const uid = session?.user.id;
+  const { id: highlightId } = useLocalSearchParams<{ id?: string }>();
   const [tab, setTab] = useState<'open' | 'done'>('open');
   const [scope, setScope] = useState<'all' | 'mine'>('all');
   const [text, setText] = useState('');
+
+  useEffect(() => {
+    if (!highlightId) return;
+    const found = todos.find(t => t.id === highlightId);
+    if (found) setTab(found.done ? 'done' : 'open');
+  }, [highlightId, todos]);
 
   const list = useMemo(() => todos.filter(t => (tab === 'open' ? !t.done : t.done) && (scope === 'all' || authors[t.id] === uid || t.assignee_id === uid)), [todos, tab, scope, authors, uid]);
 
@@ -68,9 +76,10 @@ export default function TodoScreen() {
           const canToggle = mine || t.assignee_id === uid;
           const author = authors[t.id] ? profiles[authors[t.id]] : null;
           const late = !t.done && t.due_date && t.due_date < today;
+          const focused = !!highlightId && t.id === highlightId;
           return (
             <Pressable onLongPress={() => mine && remove(t)} delayLongPress={400}
-              style={{ flexDirection: 'row', gap: 12, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface }}>
+              style={{ flexDirection: 'row', gap: 12, padding: 12, borderRadius: 14, borderWidth: focused ? 2 : 1, borderColor: focused ? c.brand : c.border, backgroundColor: focused ? c.brandSoft : c.surface }}>
               <Pressable onPress={() => canToggle ? toggle(t) : Alert.alert('İşaretlenemez', 'Yalnızca ekleyen ya da atanan kişi işaretleyebilir.')} hitSlop={10} accessibilityLabel="Tamamlandı"
                 style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 2, borderColor: t.done ? c.ok : c.border, backgroundColor: t.done ? c.ok : 'transparent', alignItems: 'center', justifyContent: 'center', opacity: canToggle ? 1 : 0.5, marginTop: 1 }}>
                 {t.done && <Ionicons name="checkmark" size={15} color="#fff" />}

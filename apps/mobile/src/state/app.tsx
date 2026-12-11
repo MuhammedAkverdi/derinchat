@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { registerPushToken, unregisterPushToken } from '../lib/notifications';
 
 export interface Profile { id: string; display_name: string; avatar_color: string }
 export interface Team { id: string; name: string; invite_code: string }
@@ -18,6 +19,7 @@ interface State {
   members: Member[]; profiles: Record<string, Profile>; channels: Channel[]; conversations: Conversation[];
   todos: Todo[]; authors: Record<string, string>; aiStatus: AiStatus | null;
   reloadTeam: () => Promise<void>; reloadConversations: () => Promise<void>; on: (table: string, cb: Listener) => () => void;
+  signOut: () => Promise<void>;
 }
 
 const Ctx = createContext<State>(null as any);
@@ -86,7 +88,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (data) setAiStatus(data);
   }, [team]);
 
-  useEffect(() => { if (uid) reloadTeam(); else { setTeam(null); setMe(null); } }, [uid, reloadTeam]);
+  useEffect(() => { if (uid) { reloadTeam(); registerPushToken(uid); } else { setTeam(null); setMe(null); } }, [uid, reloadTeam]);
   useEffect(() => { reloadTodos(); reloadConversations(); refreshAi(); }, [reloadTodos, reloadConversations, refreshAi]);
   useEffect(() => { if (!team) return; const t = setInterval(refreshAi, 30_000); return () => clearInterval(t); }, [team, refreshAi]);
 
@@ -119,7 +121,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => { listeners.current.get(table)?.delete(cb); };
   }, []);
 
-  const value = useMemo(() => ({ ready, session, me, team, role, members, profiles, channels, conversations, todos, authors, aiStatus, reloadTeam, reloadConversations, on }),
-    [ready, session, me, team, role, members, profiles, channels, conversations, todos, authors, aiStatus, reloadTeam, reloadConversations, on]);
+  const signOut = useCallback(async () => {
+    await unregisterPushToken();
+    await supabase.auth.signOut();
+  }, []);
+
+  const value = useMemo(() => ({ ready, session, me, team, role, members, profiles, channels, conversations, todos, authors, aiStatus, reloadTeam, reloadConversations, on, signOut }),
+    [ready, session, me, team, role, members, profiles, channels, conversations, todos, authors, aiStatus, reloadTeam, reloadConversations, on, signOut]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
