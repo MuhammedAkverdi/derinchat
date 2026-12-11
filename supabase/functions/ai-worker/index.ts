@@ -92,7 +92,7 @@ function loadVertexConfig(): { sa: ServiceAccount; project: string; location: st
   }
 
   const project = (Deno.env.get('VERTEX_PROJECT')?.trim() || sa.project_id?.trim() || '');
-  const location = (Deno.env.get('VERTEX_LOCATION')?.trim() || 'europe-west4');
+  const location = (Deno.env.get('VERTEX_LOCATION')?.trim() || 'global');
 
   if (!GCP_ID_RE.test(project)) throw new Error('Geçersiz VERTEX_PROJECT değeri');
   if (!GCP_ID_RE.test(location)) throw new Error('Geçersiz VERTEX_LOCATION değeri');

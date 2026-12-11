@@ -16,7 +16,7 @@ export async function addAccount(teamId: string, input: { kind: AccountKind; lab
     throw new Error('Geçersiz OpenCode model kimliği (örn: google/gemini-2.5-pro).');
   }
   if (input.kind === 'vertex' && !isValidVertexModel(model)) {
-    throw new Error('Geçersiz Vertex AI model adı (örn: gemini-2.5-flash).');
+    throw new Error('Geçersiz Vertex AI model adı (örn: gemini-3.5-flash).');
   }
   let secret_enc: string | null = null; let key_hint: string | null = null;
   if (info.connect !== 'cloud' && input.secret?.trim()) {
