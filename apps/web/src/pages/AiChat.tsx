@@ -1,13 +1,13 @@
 // DerinAI ile kişisel sohbet: birden çok sohbet, yazıyor göstergesi, eklenen todo'lar
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Sparkles, MoreHorizontal, Pencil, Trash2, ListTodo, Lightbulb, CalendarClock } from 'lucide-react';
+import { Sparkles, MoreHorizontal, Pencil, Trash2, ListTodo, Lightbulb, CalendarClock, ArrowUpRight } from 'lucide-react';
 import { supabase, errText } from '../lib/supabase';
 import { useApp } from '../state/app';
 import type { AiJob, AiMessage } from '../lib/types';
 import { PageHeader } from '../components/AppShell';
-import { Composer, MessageList, OfflineBanner, Typing, type ChatMsg } from '../components/Chat';
-import { Avatar, Button, EmptyState, Input, Menu, MenuItem, Modal, Spinner, useToast } from '../components/ui';
+import { Composer, MessageList, MessageListSkeleton, OfflineBanner, Typing, type ChatMsg } from '../components/Chat';
+import { Avatar, Button, EmptyState, Field, IconButton, Input, Menu, MenuItem, Modal, useToast } from '../components/ui';
 
 const SUGGESTIONS = [
   { icon: ListTodo, text: 'Bu hafta giriş ekranını bitirmem, cuma da müşteriye demo hazırlamam lazım.' },
@@ -25,7 +25,11 @@ export function AiChatPage() {
   const [msgs, setMsgs] = useState<AiMessage[] | null>(null);
   const [jobs, setJobs] = useState<AiJob[]>([]);
   const [renaming, setRenaming] = useState(false);
+  const [renamingBusy, setRenamingBusy] = useState(false);
   const [title, setTitle] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [deletingBusy, setDeletingBusy] = useState(false);
+  const [sendingSuggestion, setSendingSuggestion] = useState(false);
   const conv = conversations.find(c => c.id === id);
   const highlightId = loc.hash.startsWith('#m-') ? loc.hash.slice(3) : null;
 
@@ -83,16 +87,38 @@ export function AiChatPage() {
     if (last.role === 'assistant') setJobs(j => j.filter(x => !x.id.startsWith('pending-')));
   }, [msgs]);
 
+  async function sendSuggestion(text: string) {
+    if (sendingSuggestion) return;
+    setSendingSuggestion(true);
+    try {
+      await send(text);
+    } finally {
+      setSendingSuggestion(false);
+    }
+  }
+
   async function rename() {
-    if (!id || !title.trim()) return;
-    const { error } = await supabase.from('conversations').update({ title: title.trim() }).eq('id', id);
-    if (error) toast(errText(error), 'error'); else { setRenaming(false); reloadConversations(); }
+    if (!id || !title.trim() || renamingBusy) return;
+    setRenamingBusy(true);
+    try {
+      const { error } = await supabase.from('conversations').update({ title: title.trim() }).eq('id', id);
+      if (error) toast(errText(error), 'error');
+      else { setRenaming(false); reloadConversations(); }
+    } finally {
+      setRenamingBusy(false);
+    }
   }
   async function remove() {
-    if (!id) return;
-    const { error } = await supabase.from('conversations').delete().eq('id', id);
-    if (error) return toast(errText(error), 'error');
-    toast('Sohbet silindi'); reloadConversations(); nav('/ai');
+    if (!id || deletingBusy) return;
+    setDeletingBusy(true);
+    try {
+      const { error } = await supabase.from('conversations').delete().eq('id', id);
+      if (error) { toast(errText(error), 'error'); return; }
+      setDeleting(false);
+      toast('Sohbet silindi'); reloadConversations(); nav('/ai');
+    } finally {
+      setDeletingBusy(false);
+    }
   }
 
   const chat: ChatMsg[] = useMemo(() => (msgs ?? []).map(m => ({
@@ -107,15 +133,19 @@ export function AiChatPage() {
     <>
       <PageHeader title={notFound ? 'Sohbet bulunamadı' : id ? conv?.title ?? 'Sohbet' : 'DerinAI'} subtitle={notFound ? undefined : id ? 'DerinAI ile kişisel sohbet' : 'Yeni sohbet'} icon={<Sparkles className="size-[18px]" />}
         actions={id && !notFound && (
-          <Menu trigger={open => <button onClick={open} aria-label="Sohbet seçenekleri" className="rounded-lg p-2 text-muted hover:bg-surface-2 hover:text-ink"><MoreHorizontal className="size-[18px]" /></button>}>
+          <Menu trigger={(open, isOpen) => (
+            <IconButton label="Sohbet seçenekleri" onClick={open} aria-haspopup="menu" aria-expanded={isOpen}>
+              <MoreHorizontal className="size-[18px]" />
+            </IconButton>
+          )}>
             {close => (<>
               <MenuItem onClick={() => { close(); setTitle(conv?.title ?? ''); setRenaming(true); }}><Pencil className="size-4" />Yeniden adlandır</MenuItem>
-              <MenuItem danger onClick={() => { close(); remove(); }}><Trash2 className="size-4" />Sohbeti sil</MenuItem>
+              <MenuItem danger onClick={() => { close(); setDeleting(true); }}><Trash2 className="size-4" />Sohbeti sil</MenuItem>
             </>)}
           </Menu>
         )} />
       <OfflineBanner />
-      {msgs === null ? <div className="flex flex-1 items-center justify-center"><Spinner /></div> : notFound ? (
+      {msgs === null ? <MessageListSkeleton /> : notFound ? (
         <div className="flex flex-1 items-center justify-center">
           <EmptyState icon={<Sparkles className="size-6" />} title="Sohbet bulunamadı"
             action={<Button onClick={() => nav('/ai')}>Yeni sohbet başlat</Button>}>
@@ -123,16 +153,24 @@ export function AiChatPage() {
           </EmptyState>
         </div>
       ) : (
-        <MessageList messages={chat} highlightId={highlightId} footer={thinking ? <Typing /> : null}
+        <MessageList messages={chat} highlightId={highlightId} resetKey={id ?? 'new'} footer={thinking ? <Typing /> : null}
           empty={!id && (
-            <div className="mx-auto my-auto w-full max-w-xl py-10 text-center">
-              <div className="mx-auto w-fit"><Avatar name="DerinAI" ai size={52} /></div>
-              <h2 className="mt-4 text-2xl font-bold tracking-tight">Merhaba {me?.display_name?.split(' ')[0]}, ne üzerinde çalışıyorsun?</h2>
+            <div className="fade-in mx-auto my-auto w-full max-w-xl py-10 text-center">
+              <div className="mx-auto w-fit"><Avatar name="DerinAI" ai size={56} /></div>
+              <h2 className="mt-4 text-[22px] sm:text-[26px] font-bold tracking-[-0.02em]">Merhaba {me?.display_name?.split(' ')[0]}, ne üzerinde çalışıyorsun?</h2>
               <p className="mt-2 text-sm text-muted">Aklındakini yaz. Yapılacak bir iş geçerse düzgün bir cümleye çevirip takımın todo listesine eklerim.</p>
               <div className="mt-6 grid gap-2 text-left">
                 {SUGGESTIONS.map(s => (
-                  <button key={s.text} onClick={() => send(s.text)} className="flex items-start gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-left text-[14px] hover:border-brand/40 hover:bg-surface-2">
-                    <s.icon className="mt-0.5 size-4 shrink-0 text-brand" />{s.text}
+                  <button
+                    key={s.text}
+                    type="button"
+                    disabled={sendingSuggestion}
+                    onClick={() => sendSuggestion(s.text)}
+                    className="group flex items-start gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-left text-[14px] shadow-card hover:border-brand/40 hover:bg-surface-2/60 hover:-translate-y-[1px] active:scale-[0.99] transition-[border-color,background-color,transform,box-shadow] duration-150 disabled:opacity-60 disabled:pointer-events-none"
+                  >
+                    <span className="shrink-0 rounded-lg bg-brand-soft p-2 text-brand"><s.icon className="size-4" /></span>
+                    <span className="min-w-0 flex-1 pt-0.5">{s.text}</span>
+                    <ArrowUpRight className="mt-1 size-4 shrink-0 text-muted group-hover:text-brand group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                   </button>
                 ))}
               </div>
@@ -140,9 +178,22 @@ export function AiChatPage() {
           )} />
       )}
       {!notFound && <Composer onSend={send} placeholder="DerinAI'a yaz…" autoFocus />}
-      <Modal open={renaming} onClose={() => setRenaming(false)} title="Sohbeti yeniden adlandır"
-        footer={<><Button variant="secondary" onClick={() => setRenaming(false)}>Vazgeç</Button><Button onClick={rename}>Kaydet</Button></>}>
-        <Input value={title} onChange={e => setTitle(e.target.value)} maxLength={120} autoFocus onKeyDown={e => e.key === 'Enter' && rename()} />
+      <Modal open={renaming} onClose={() => !renamingBusy && setRenaming(false)} title="Sohbeti yeniden adlandır"
+        footer={<>
+          <Button variant="secondary" disabled={renamingBusy} onClick={() => setRenaming(false)}>Vazgeç</Button>
+          <Button loading={renamingBusy} disabled={!title.trim() || renamingBusy} onClick={rename}>Kaydet</Button>
+        </>}>
+        <Field label="Sohbet başlığı">
+          <Input value={title} onChange={e => setTitle(e.target.value)} maxLength={120} autoFocus disabled={renamingBusy}
+            onKeyDown={e => { if (e.key === 'Enter' && !renamingBusy) rename(); }} />
+        </Field>
+      </Modal>
+      <Modal open={deleting} onClose={() => !deletingBusy && setDeleting(false)} title="Sohbeti sil"
+        footer={<>
+          <Button variant="secondary" disabled={deletingBusy} onClick={() => setDeleting(false)}>Vazgeç</Button>
+          <Button variant="danger" loading={deletingBusy} onClick={remove}>Sohbeti sil</Button>
+        </>}>
+        <p className="text-sm text-muted">Bu sohbet kalıcı olarak silinecek. Bu işlem geri alınamaz.</p>
       </Modal>
     </>
   );

@@ -6,8 +6,8 @@ import { supabase, errText } from '../lib/supabase';
 import { useApp } from '../state/app';
 import type { AiJob, ChannelMessage } from '../lib/types';
 import { PageHeader } from '../components/AppShell';
-import { Composer, MessageList, OfflineBanner, Typing, type ChatMsg } from '../components/Chat';
-import { Spinner, useToast } from '../components/ui';
+import { Composer, MessageList, MessageListSkeleton, OfflineBanner, Typing, type ChatMsg } from '../components/Chat';
+import { Avatar, Badge, Modal, useToast } from '../components/ui';
 
 const handle = (name: string) => name.toLocaleLowerCase('tr').replace(/\s+/g, '').replace(/[^\p{L}\p{N}_-]/gu, '');
 
@@ -20,10 +20,12 @@ export function ChannelPage() {
   const channel = channels.find(c => c.name === name);
   const [msgs, setMsgs] = useState<ChannelMessage[] | null>(null);
   const [jobs, setJobs] = useState<string[]>([]);
+  const [membersOpen, setMembersOpen] = useState(false);
   const highlightId = loc.hash.startsWith('#m-') ? loc.hash.slice(3) : null;
 
   useEffect(() => {
     if (!channel) return;
+    setMembersOpen(false);
     setMsgs(null);
     supabase.from('channel_messages').select('*').eq('channel_id', channel.id).order('created_at', { ascending: false }).limit(200)
       .then(({ data, error }) => { if (error) toast(errText(error), 'error'); setMsgs((data ?? []).reverse()); });
@@ -73,21 +75,63 @@ export function ChannelPage() {
 
   return (
     <>
-      <PageHeader title={<span className="inline-flex items-center gap-1"><Hash className="size-4 text-muted" />{channel.name}</span>}
+      <PageHeader
+        icon={<Hash className="size-[18px]" />}
+        title={channel.name}
         subtitle={channel.topic || `${members.length} üye`}
-        actions={<span className="hidden items-center gap-1 text-[13px] text-muted sm:inline-flex"><Users className="size-4" />{members.length}</span>} />
+        actions={
+          <button
+            type="button"
+            onClick={() => setMembersOpen(true)}
+            aria-label="Kanal üyelerini göster"
+            className="inline-flex min-h-11 sm:min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+          >
+            <Users className="size-4" />
+            <span className="tabular-nums">{members.length}</span>
+          </button>
+        }
+      />
       <OfflineBanner />
-      {msgs === null ? <div className="flex flex-1 items-center justify-center"><Spinner /></div> : (
-        <MessageList messages={chat} highlightId={highlightId} footer={jobs.length ? <Typing label="DerinAI cevap yazıyor" /> : null}
+      {msgs === null ? <MessageListSkeleton /> : (
+        <MessageList messages={chat} highlightId={highlightId} resetKey={channel.id} footer={jobs.length ? <Typing label="DerinAI cevap yazıyor" /> : null}
           empty={
-            <div className="mx-auto my-auto max-w-md py-12 text-center">
+            <div className="fade-in mx-auto my-auto max-w-md py-12 text-center">
               <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-brand-soft text-brand"><Hash className="size-6" /></div>
-              <h2 className="mt-4 text-xl font-bold">#{channel.name} kanalına hoş geldin</h2>
-              <p className="mt-2 text-sm text-muted">Takımınla burada yazış. DerinAI'dan yardım lazımsa mesajına <b className="text-brand">@derinai</b> yaz; cevap verir ve gerekiyorsa todo ekler.</p>
+              <h2 className="mt-4 text-xl font-semibold tracking-[-0.015em]">#{channel.name} kanalına hoş geldin</h2>
+              <p className="mt-2 text-sm text-muted">Takımınla burada yazış. Yardım gerektiğinde mesajında DerinAI&apos;ı etiketleyebilirsin.</p>
+              <div className="mt-4 rounded-xl border border-line bg-surface px-4 py-3 text-left text-[13px] text-muted shadow-card">
+                <span className="font-semibold text-brand">@derinai</span> yazarak özet, fikir veya yapılacak iş çıkarmasını isteyebilirsin.
+              </div>
             </div>
           } />
       )}
       <Composer onSend={send} placeholder={`#${channel.name} kanalına yaz · AI için @derinai`} mentions={mentions} autoFocus />
+      <Modal open={membersOpen} onClose={() => setMembersOpen(false)} title={`#${channel.name} üyeleri (${members.length})`}>
+        <div className="space-y-1">
+          {members.map(m => {
+            const profile = profiles[m.user_id];
+            const displayName = profile?.display_name ?? 'Üye';
+            const isMe = m.user_id === uid;
+            return (
+              <div key={m.user_id} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-surface-2/60">
+                <Avatar name={displayName} color={profile?.avatar_color} size={36} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="truncate text-[14px] font-medium text-ink">{displayName}</span>
+                    {isMe && <Badge tone="neutral">Sen</Badge>}
+                  </div>
+                  <p className="truncate text-xs text-muted">@{handle(displayName)}</p>
+                </div>
+                {m.role === 'captain' && <Badge tone="brand">Kaptan</Badge>}
+              </div>
+            );
+          })}
+        </div>
+        <div className="mt-4 rounded-xl border border-line bg-surface-2/60 px-3.5 py-2.5 text-[12.5px] text-muted">
+          Mesajlarda kişileri <span className="font-medium text-ink">@isim</span> ile, yapay zekayı ise{' '}
+          <span className="font-semibold text-brand">@derinai</span> ile etiketleyebilirsin.
+        </div>
+      </Modal>
     </>
   );
 }

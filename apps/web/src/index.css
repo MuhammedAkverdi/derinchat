@@ -166,14 +166,19 @@ body {
 }
 
 /* AI cevaplarındaki basit biçimlendirme */
-.md p { margin: 0 0 .5em; }
-.md p:last-child { margin-bottom: 0; }
-.md ul, .md ol { margin: .25em 0 .5em; padding-left: 1.25em; }
-.md ul { list-style: disc; }
-.md ol { list-style: decimal; }
-.md code { font-family: var(--font-mono); font-size: .88em; background: color-mix(in srgb, var(--muted) 15%, transparent); padding: .1em .35em; border-radius: 5px; }
-.md pre { background: var(--surface-2); border: 1px solid var(--border); padding: .75em; border-radius: 10px; overflow-x: auto; margin: .5em 0; }
-.md pre code { background: none; padding: 0; }
-.md, .md a { overflow-wrap: anywhere; word-break: break-word; }
-.md a { color: var(--brand); text-decoration: underline; }
-.md strong { font-weight: 600; }
+@layer components {
+  .md p { margin: 0 0 .55em; }
+  .md p:last-child { margin-bottom: 0; }
+  .md ul, .md ol { margin: .35em 0 .6em; padding-left: 1.3em; }
+  .md ul { list-style: disc; }
+  .md ol { list-style: decimal; }
+  .md li + li { margin-top: .2em; }
+  .md .md-h { font-weight: 600; color: var(--text); margin: .75em 0 .3em; letter-spacing: -0.01em; }
+  .md .md-h:first-child { margin-top: 0; }
+  .md code { font-family: var(--font-mono); font-size: .88em; background: color-mix(in srgb, var(--muted) 15%, transparent); padding: .1em .35em; border-radius: 5px; }
+  .md pre { background: var(--surface-2); border: 1px solid var(--border); padding: .75em; border-radius: 10px; overflow-x: auto; margin: .5em 0; }
+  .md pre code { background: none; padding: 0; }
+  .md, .md a { overflow-wrap: anywhere; word-break: break-word; }
+  .md a { color: var(--brand); text-decoration: underline; }
+  .md strong { font-weight: 600; }
+}
