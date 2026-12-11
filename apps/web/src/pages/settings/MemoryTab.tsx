@@ -43,8 +43,8 @@ export function MemoryTab() {
 
   return (
     <Card title="Hafıza" description="DerinAI sohbetlerden öğrendiği kalıcı bilgileri burada tutar. Hangi AI'a geçersen geç bu hafıza aynı kalır.">
-      <div className="flex flex-wrap gap-2">
-        <label className="relative flex-1">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+        <label className="relative block w-full sm:min-w-[200px] sm:flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted" />
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Notlarda ara" aria-label="Notlarda ara"
             className="h-9 w-full rounded-lg border border-line bg-surface pl-8 pr-3 text-[14px] outline-none focus:border-brand" />
