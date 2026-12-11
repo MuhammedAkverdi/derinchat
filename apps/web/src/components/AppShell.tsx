@@ -5,11 +5,14 @@ import { Sparkles, Hash, CheckSquare, Settings, Plus, Menu as MenuIcon, PanelRig
 import { supabase } from '../lib/supabase';
 import { useApp } from '../state/app';
 import { cx } from '../lib/format';
+import { applyTheme, useTheme } from '../lib/theme';
 import { SHORTCUTS, filterQuickSwitchItems, formatShortcutKeys, matchShortcut, type QuickSwitchItem } from '../lib/shortcuts';
-import { Avatar, IconButton, Menu, MenuItem, Modal } from './ui';
+import { Avatar, IconButton, Menu, MenuItem, Modal, useFocusTrap } from './ui';
 import { Logo } from './Brand';
 import { TodoPanel } from './TodoPanel';
 import { NewChannelModal } from './NewChannelModal';
+
+export { applyTheme };
 
 interface Shell { panelOpen: boolean; togglePanel: () => void; openNav: () => void }
 const ShellCtx = createContext<Shell>({ panelOpen: false, togglePanel: () => {}, openNav: () => {} });
@@ -23,6 +26,9 @@ export function AppShell() {
   const [navOpen, setNavOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const closeNav = useCallback(() => setNavOpen(false), []);
+  useFocusTrap(drawerRef, navOpen, closeNav);
   const loc = useLocation();
   const nav = useNavigate();
   useEffect(() => setNavOpen(false), [loc.pathname]);
@@ -32,13 +38,7 @@ export function AppShell() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const action = matchShortcut(e);
-      if (!action) return;
-      if (action === 'escape') {
-        if (quickOpen) { e.preventDefault(); setQuickOpen(false); }
-        else if (helpOpen) { e.preventDefault(); setHelpOpen(false); }
-        else if (navOpen) { e.preventDefault(); setNavOpen(false); }
-        return;
-      }
+      if (!action || action === 'escape') return;
       e.preventDefault();
       if (action === 'quick-switch') { setHelpOpen(false); setQuickOpen(o => !o); }
       else if (action === 'toggle-todo-panel') togglePanel();
@@ -56,9 +56,12 @@ export function AppShell() {
       <div className="flex h-dvh overflow-hidden">
         <aside className="hidden w-[264px] shrink-0 md:flex"><Sidebar /></aside>
         {navOpen && (
-          <div className="fixed inset-0 z-40 flex md:hidden" onClick={() => setNavOpen(false)}>
-            <div className="fade-in flex h-full w-[84%] max-w-[300px]" onClick={e => e.stopPropagation()}><Sidebar onClose={() => setNavOpen(false)} /></div>
-            <div className="flex-1 bg-black/40" />
+          <div className="fixed inset-0 z-40 flex md:hidden" onClick={closeNav}>
+            <div ref={drawerRef} role="dialog" aria-modal="true" aria-label="Gezinme menüsü" tabIndex={-1}
+              className="dc-slide-left flex h-full w-[84%] max-w-[300px] outline-none" onClick={e => e.stopPropagation()}>
+              <Sidebar onClose={closeNav} />
+            </div>
+            <div className="dc-backdrop flex-1 bg-black/45 backdrop-blur-[1px]" />
           </div>
         )}
         <main className="flex min-w-0 flex-1 flex-col"><Outlet /></main>
@@ -78,11 +81,11 @@ export function AppShell() {
 export function PageHeader({ title, subtitle, icon, actions, noPanelToggle }: { title: ReactNode; subtitle?: ReactNode; icon?: ReactNode; actions?: ReactNode; noPanelToggle?: boolean }) {
   const { panelOpen, togglePanel, openNav } = useShell();
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface/80 px-3 backdrop-blur md:px-5">
+    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-3 md:px-5">
       <IconButton label="Menüyü aç" className="md:hidden" onClick={openNav}><MenuIcon className="size-5" /></IconButton>
       {icon && <span className="text-muted">{icon}</span>}
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-[15px] font-semibold">{title}</h1>
+        <h1 className="truncate text-[16px] font-semibold tracking-[-0.01em]">{title}</h1>
         {subtitle && <p className="truncate text-xs text-muted">{subtitle}</p>}
       </div>
       {actions}
@@ -94,7 +97,7 @@ export function PageHeader({ title, subtitle, icon, actions, noPanelToggle }: { 
         </span>
       )}
       {!noPanelToggle && (
-        <NavLink to="/todo" aria-label="Todo listesi" title="Todo listesi" className="inline-flex size-9 items-center justify-center rounded-lg text-muted hover:bg-surface-2 lg:hidden">
+        <NavLink to="/todo" aria-label="Todo listesi" title="Todo listesi" className="inline-flex size-11 items-center justify-center rounded-lg text-muted hover:bg-surface-2 md:size-9 lg:hidden">
           <CheckSquare className="size-[18px]" />
         </NavLink>
       )}
@@ -114,7 +117,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
     <div className="flex w-full flex-col bg-sidebar text-sidebar-text">
       <div className="flex h-14 items-center justify-between px-4">
         <Logo light size={24} />
-        {onClose && <button aria-label="Kapat" onClick={onClose} className="rounded-lg p-1.5 hover:bg-white/10"><X className="size-5" /></button>}
+        {onClose && <button aria-label="Kapat" onClick={onClose} className="inline-flex size-11 items-center justify-center rounded-lg hover:bg-white/10 md:size-9"><X className="size-5" /></button>}
       </div>
       <div className="px-3 pb-2">
         <div className="rounded-lg bg-white/5 px-3 py-2">
@@ -138,17 +141,17 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
 
         <div className="mt-5 mb-1 flex items-center justify-between px-2.5 text-[11.5px] font-semibold uppercase tracking-wide text-sidebar-text/70">
           <span>Kanallar</span>
-          {role === 'captain' && <button aria-label="Kanal ekle" title="Kanal ekle" onClick={() => setNewChannel(true)} className="rounded p-0.5 hover:bg-white/10 hover:text-white"><Plus className="size-3.5" /></button>}
+          {role === 'captain' && <button aria-label="Kanal ekle" title="Kanal ekle" onClick={() => setNewChannel(true)} className="flex size-8 items-center justify-center rounded-md hover:bg-white/10 hover:text-white"><Plus className="size-3.5" /></button>}
         </div>
         {channels.map(c => (
           <NavLink key={c.id} to={`/kanal/${c.name}`} className={item}>
             <Hash className="size-4" /><span className={cx('flex-1 truncate', unread[c.id] ? 'font-semibold text-white' : '')}>{c.name}</span>
-            {!!unread[c.id] && <span className="rounded-full bg-brand px-1.5 text-[11px] font-semibold text-white">{unread[c.id]}</span>}
+            {!!unread[c.id] && <span className="rounded-full bg-brand-solid px-1.5 text-[11px] font-semibold tabular-nums text-white">{unread[c.id]}</span>}
           </NavLink>
         ))}
 
         <div className="mt-5 space-y-0.5">
-          <NavLink to="/todo" className={item}><CheckSquare className="size-4" /><span className="flex-1">Todo</span>{openCount > 0 && <span className="text-xs">{openCount}</span>}</NavLink>
+          <NavLink to="/todo" className={item}><CheckSquare className="size-4" /><span className="flex-1">Todo</span>{openCount > 0 && <span className="text-xs tabular-nums">{openCount}</span>}</NavLink>
           <NavLink to="/ayarlar" className={item}><Settings className="size-4" />Ayarlar</NavLink>
         </div>
       </nav>
@@ -159,15 +162,15 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
       </button>
 
       <div className="border-t border-white/10 p-3">
-        <Menu align="left" placement="up" trigger={open => (
-          <button onClick={open} className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left hover:bg-white/5">
+        <Menu align="left" placement="up" trigger={(open, isOpen) => (
+          <button type="button" aria-haspopup="menu" aria-expanded={isOpen} onClick={open} className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left hover:bg-white/5">
             <Avatar name={me?.display_name || '?'} color={me?.avatar_color} size={30} />
             <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-medium text-white">{me?.display_name}</span><span className="block truncate text-xs">{session?.user.email}</span></span>
           </button>
         )}>
           {close => (<>
             <ThemeItems close={close} />
-            <div className="my-1 border-t border-line" />
+            <div role="separator" className="my-1 border-t border-line" />
             <MenuItem onClick={() => { close(); nav('/ayarlar/profil'); }}><Settings className="size-4" />Profil ayarları</MenuItem>
             <MenuItem danger onClick={() => supabase.auth.signOut()}><LogOut className="size-4" />Çıkış yap</MenuItem>
           </>)}
@@ -178,18 +181,13 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
   );
 }
 
-export function applyTheme(t: 'light' | 'dark' | 'system') {
-  try { localStorage.setItem('dc-theme', t); } catch {}
-  const dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.documentElement.classList.toggle('dark', dark);
-}
-
 function ThemeItems({ close }: { close: () => void }) {
+  const [theme] = useTheme();
   const pick = (t: 'light' | 'dark' | 'system') => { applyTheme(t); close(); };
   return (<>
-    <MenuItem onClick={() => pick('light')}><Sun className="size-4" />Açık tema</MenuItem>
-    <MenuItem onClick={() => pick('dark')}><Moon className="size-4" />Koyu tema</MenuItem>
-    <MenuItem onClick={() => pick('system')}><Monitor className="size-4" />Sistem teması</MenuItem>
+    <MenuItem active={theme === 'light'} onClick={() => pick('light')}><Sun className="size-4" />Açık tema</MenuItem>
+    <MenuItem active={theme === 'dark'} onClick={() => pick('dark')}><Moon className="size-4" />Koyu tema</MenuItem>
+    <MenuItem active={theme === 'system'} onClick={() => pick('system')}><Monitor className="size-4" />Sistem teması</MenuItem>
   </>);
 }
 
@@ -264,7 +262,7 @@ function QuickSwitchModal({ open, onClose }: { open: boolean; onClose: () => voi
           onChange={e => setQuery(e.target.value)}
           onKeyDown={onInputKeyDown}
           placeholder="Sohbet veya kanal ara..."
-          className="h-10 w-full rounded-lg border border-line bg-surface pl-9 pr-3 text-sm text-ink placeholder:text-muted/70 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
+          className="h-10 w-full rounded-lg border border-line bg-surface pl-9 pr-3 text-sm text-ink placeholder:text-muted outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
         />
       </div>
       <div className="mt-3 max-h-72 overflow-y-auto">

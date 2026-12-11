@@ -4,18 +4,29 @@ import { Moon, Sun, Monitor, LogOut, Shield, FileText } from 'lucide-react';
 import { supabase, errText } from '../../lib/supabase';
 import { useApp } from '../../state/app';
 import { cx } from '../../lib/format';
-import { applyTheme, ShortcutList } from '../../components/AppShell';
+import { useTheme } from '../../lib/theme';
+import { ShortcutList } from '../../components/AppShell';
 import { Avatar, Button, Card, Field, Input, useToast } from '../../components/ui';
 
-const COLORS = ['#2563eb', '#7c3aed', '#db2777', '#ea580c', '#16a34a', '#0891b2', '#ca8a04', '#4f46e5', '#475569'];
+const COLORS = [
+  { hex: '#2563eb', name: 'Mavi' },
+  { hex: '#7c3aed', name: 'Mor' },
+  { hex: '#be185d', name: 'Pembe' },
+  { hex: '#c2410c', name: 'Turuncu' },
+  { hex: '#15803d', name: 'Yeşil' },
+  { hex: '#0e7490', name: 'Turkuaz' },
+  { hex: '#a16207', name: 'Altın' },
+  { hex: '#4338ca', name: 'Çivit' },
+  { hex: '#475569', name: 'Gri' },
+] as const;
 
 export function ProfileTab() {
   const { me, session, setProfile } = useApp();
   const toast = useToast();
   const [name, setName] = useState(me?.display_name ?? '');
-  const [color, setColor] = useState(me?.avatar_color ?? COLORS[0]);
+  const [color, setColor] = useState<string>(me?.avatar_color ?? COLORS[0].hex);
   const [busy, setBusy] = useState(false);
-  const [theme, setTheme] = useState(() => { try { return localStorage.getItem('dc-theme') || 'system'; } catch { return 'system'; } });
+  const [theme, setTheme] = useTheme();
 
   useEffect(() => {
     if (me?.display_name && !name) setName(me.display_name);
@@ -36,8 +47,8 @@ export function ProfileTab() {
         <Avatar name={name || '?'} color={color} size={56} />
         <div className="flex flex-wrap gap-2">
           {COLORS.map(c => (
-            <button key={c} aria-label={`Renk ${c}`} onClick={() => setColor(c)} style={{ background: c }}
-              className={cx('size-7 rounded-lg ring-offset-2 ring-offset-surface', color === c && 'ring-2 ring-brand')} />
+            <button key={c.hex} type="button" aria-label={`Avatar rengi: ${c.name}`} aria-pressed={color === c.hex} onClick={() => setColor(c.hex)} style={{ background: c.hex }}
+              className={cx('size-9 rounded-lg ring-offset-2 ring-offset-surface transition-transform duration-150 hover:scale-105 active:scale-95', color === c.hex && 'ring-2 ring-brand')} />
           ))}
         </div>
       </div>
@@ -51,8 +62,8 @@ export function ProfileTab() {
     <Card title="Görünüm">
       <div className="grid grid-cols-3 gap-2 sm:max-w-md">
         {([['light', 'Açık', Sun], ['dark', 'Koyu', Moon], ['system', 'Sistem', Monitor]] as const).map(([k, l, I]) => (
-          <button key={k} onClick={() => { setTheme(k); applyTheme(k); }}
-            className={cx('flex flex-col items-center gap-1.5 rounded-xl border px-3 py-3 text-[13px] font-medium', theme === k ? 'border-brand bg-brand-soft text-brand' : 'border-line hover:bg-surface-2')}>
+          <button key={k} aria-pressed={theme === k} onClick={() => setTheme(k)}
+            className={cx('flex flex-col items-center gap-1.5 rounded-xl border px-3 py-3 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98]', theme === k ? 'border-brand bg-brand-soft text-brand' : 'border-line hover:bg-surface-2')}>
             <I className="size-5" />{l}
           </button>
         ))}

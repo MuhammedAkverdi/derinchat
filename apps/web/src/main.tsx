@@ -14,6 +14,9 @@ import { TodosPage } from './pages/Todos';
 import { SettingsPage } from './pages/Settings';
 import { OpenRouterCallback } from './pages/OpenRouterCallback';
 import { PrivacyPage, KvkkPage } from './pages/Legal';
+import { initThemeListener } from './lib/theme';
+
+initThemeListener();
 
 function Gate({ children, needTeam = true }: { children: React.ReactNode; needTeam?: boolean }) {
   const { ready, session, team } = useApp();
