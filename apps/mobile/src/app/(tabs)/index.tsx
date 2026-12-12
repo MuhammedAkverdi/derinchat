@@ -48,7 +48,7 @@ export default function AiList() {
           />
           <Text style={{ fontWeight: '600', fontSize: 13.5, color: c.text }}>DerinAI</Text>
           <Text numberOfLines={1} style={{ color: c.muted, fontSize: 13, flexShrink: 1 }}>
-            {online ? (aiStatus?.main?.label || 'Çevrimiçi') : 'Bağlı değil (mesajlar sıraya alınır)'}
+            {online ? 'Çevrimiçi' : 'Bağlı değil (mesajlar sıraya alınır)'}
           </Text>
         </View>
         <Pressable
