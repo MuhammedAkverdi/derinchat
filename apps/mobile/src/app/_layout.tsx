@@ -4,6 +4,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { AppProvider, useApp } from '../state/app';
 import { ThemeProvider, useColors, useIsDark, useThemeHydrated } from '../lib/theme';
 import { subscribeNotificationResponses } from '../lib/notifications';
@@ -68,11 +69,13 @@ function RootStack() {
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <ThemeProvider>
-        <AppProvider>
-          <RootStack />
-        </AppProvider>
-      </ThemeProvider>
+      <KeyboardProvider statusBarTranslucent navigationBarTranslucent>
+        <ThemeProvider>
+          <AppProvider>
+            <RootStack />
+          </AppProvider>
+        </ThemeProvider>
+      </KeyboardProvider>
     </SafeAreaProvider>
   );
 }

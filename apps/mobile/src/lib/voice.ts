@@ -15,6 +15,7 @@ import {
   setAudioModeAsync,
   useAudioRecorder,
 } from 'expo-audio';
+import { File, UploadType, type UploadTask } from 'expo-file-system';
 import { errText, supabase } from './supabase';
 
 export type MobileVoiceState = 'idle' | 'recording' | 'transcribing';
@@ -75,6 +76,7 @@ export function useMobileVoiceRecorder(opts: {
 
       let controller: AbortController | null = null;
       let timeoutId: ReturnType<typeof setTimeout> | null = null;
+      let uploadTask: UploadTask | null = null;
       let timedOut = false;
 
       try {
@@ -96,45 +98,73 @@ export function useMobileVoiceRecorder(opts: {
           controller?.abort();
         }, TRANSCRIBE_TIMEOUT_MS);
 
-        const formData = new FormData();
+        let json: { text?: unknown } | null = null;
         if (Platform.OS === 'web') {
+          const formData = new FormData();
           const audioBlob = await (await fetch(uri, { signal: controller.signal })).blob();
           if (!mountedRef.current || sessionIdRef.current !== sid) return;
           formData.append('audio', audioBlob, 'voice.webm');
-        } else {
-          formData.append('audio', {
-            uri,
-            name: 'voice.m4a',
-            type: 'audio/mp4',
-          } as unknown as Blob);
-        }
-        formData.append('context', context);
+          formData.append('context', context);
 
-        const res = await fetch(`${baseUrl}/functions/v1/transcribe`, {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            apikey: apiKey,
-          },
-          body: formData,
-          signal: controller.signal,
-        });
+          const res = await fetch(`${baseUrl}/functions/v1/transcribe`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              apikey: apiKey,
+            },
+            body: formData,
+            signal: controller.signal,
+          });
 
-        if (!mountedRef.current || sessionIdRef.current !== sid) return;
-
-        if (!res.ok) {
-          const errJson = (await res.json().catch(() => null)) as { error?: unknown } | null;
           if (!mountedRef.current || sessionIdRef.current !== sid) return;
-          const msg =
-            typeof errJson?.error === 'string' && errJson.error.trim()
-              ? errJson.error.trim()
-              : 'Ses metne çevrilemedi. Biraz sonra tekrar dene.';
-          Alert.alert('Ses çevrilemedi', msg);
-          return;
-        }
 
-        const json = (await res.json().catch(() => null)) as { text?: unknown } | null;
-        if (!mountedRef.current || sessionIdRef.current !== sid) return;
+          const parsedJson = (await res.json().catch(() => null)) as { text?: unknown; error?: unknown } | null;
+          if (!mountedRef.current || sessionIdRef.current !== sid) return;
+
+          if (!res.ok) {
+            const msg =
+              typeof parsedJson?.error === 'string' && parsedJson.error.trim()
+                ? parsedJson.error.trim()
+                : 'Ses metne çevrilemedi. Biraz sonra tekrar dene.';
+            Alert.alert('Ses çevrilemedi', msg);
+            return;
+          }
+          json = parsedJson;
+        } else {
+          // React Native FormData Android'de local file URI objelerini reddettiği için native multipart yükleme kullan.
+          const audioFile = new File(uri);
+          uploadTask = audioFile.createUploadTask(`${baseUrl}/functions/v1/transcribe`, {
+            httpMethod: 'POST',
+            uploadType: UploadType.MULTIPART,
+            fieldName: 'audio',
+            mimeType: 'audio/mp4',
+            parameters: { context },
+            headers: {
+              Authorization: `Bearer ${token}`,
+              apikey: apiKey,
+            },
+            signal: controller.signal,
+          });
+          const result = await uploadTask.uploadAsync();
+          if (!mountedRef.current || sessionIdRef.current !== sid) return;
+
+          let parsedJson: { text?: unknown; error?: unknown } | null = null;
+          try {
+            parsedJson = result.body ? (JSON.parse(result.body) as { text?: unknown; error?: unknown }) : null;
+          } catch {
+            parsedJson = null;
+          }
+
+          if (result.status < 200 || result.status >= 300) {
+            const msg =
+              typeof parsedJson?.error === 'string' && parsedJson.error.trim()
+                ? parsedJson.error.trim()
+                : 'Ses metne çevrilemedi. Biraz sonra tekrar dene.';
+            Alert.alert('Ses çevrilemedi', msg);
+            return;
+          }
+          json = parsedJson;
+        }
 
         const clean = typeof json?.text === 'string' ? json.text.trim() : '';
         if (!clean) {
@@ -145,7 +175,7 @@ export function useMobileVoiceRecorder(opts: {
         onResultRef.current(clean);
       } catch (err) {
         if (!mountedRef.current || sessionIdRef.current !== sid) return;
-        if ((err as { name?: string } | null)?.name === 'AbortError') {
+        if ((err as { name?: string } | null)?.name === 'AbortError' || controller?.signal.aborted) {
           if (timedOut) {
             Alert.alert('Zaman aşımı', 'Ses tanıma zaman aşımına uğradı. Tekrar dene.');
           }
@@ -156,6 +186,9 @@ export function useMobileVoiceRecorder(opts: {
         if (timeoutId !== null) {
           clearTimeout(timeoutId);
         }
+        try {
+          uploadTask?.release();
+        } catch {}
         if (controller && abortRef.current === controller) {
           abortRef.current = null;
         }

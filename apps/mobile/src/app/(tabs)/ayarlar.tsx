@@ -1,6 +1,7 @@
 // Ayarlar (mobil): profil, görünüm, takım yönetimi, AI durumu, destek ve hesap işlemleri.
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, AppState, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { Alert, AppState, Linking, Modal, Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -282,8 +283,8 @@ export default function Ayarlar() {
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: c.bg }}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top + 44 : 0}
+      behavior="padding"
+      automaticOffset
     >
       <ScrollView
         keyboardShouldPersistTaps="handled"
@@ -576,10 +577,11 @@ export default function Ayarlar() {
         </View>
       </ScrollView>
 
-      <Modal visible={delModal} transparent animationType="fade" onRequestClose={closeDeleteModal}>
+      <Modal visible={delModal} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={closeDeleteModal}>
         <KeyboardAvoidingView
           style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          behavior="padding"
+          automaticOffset
         >
           <ScrollView
             keyboardShouldPersistTaps="handled"

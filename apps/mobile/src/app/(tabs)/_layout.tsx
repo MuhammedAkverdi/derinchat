@@ -20,6 +20,7 @@ export default function TabsLayout() {
       headerStyle: { backgroundColor: c.surface, borderBottomWidth: 1, borderBottomColor: c.border, elevation: 0, shadowOpacity: 0 },
       headerTintColor: c.text,
       headerTitleStyle: { fontWeight: '700', fontSize: 17, color: c.text },
+      tabBarHideOnKeyboard: true,
       tabBarActiveTintColor: c.brand,
       tabBarInactiveTintColor: c.muted,
       tabBarLabelStyle: { fontSize: 11.5, fontWeight: '600' },

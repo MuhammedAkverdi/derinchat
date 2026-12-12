@@ -1,6 +1,7 @@
 // Takım sohbeti: kanal seçici + okunmamış rozet + yeni kanal + mesajlar; @derinai ile AI çağrılır
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase, errText } from '../../lib/supabase';
@@ -251,8 +252,8 @@ export default function Takim() {
         voiceContext="channel"
       />
 
-      <Modal visible={newChOpen} transparent animationType="fade" onRequestClose={closeNewChannel}>
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <Modal visible={newChOpen} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={closeNewChannel}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" automaticOffset>
           <Pressable
             onPress={closeNewChannel}
             style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 16 }}

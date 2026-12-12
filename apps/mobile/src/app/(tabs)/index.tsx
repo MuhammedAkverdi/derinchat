@@ -1,6 +1,7 @@
 // DerinAI sekmesi: sohbet listesi + yeni sohbet + sohbet düzenle/sil
 import { useCallback, useMemo, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, SectionList, Text, View } from 'react-native';
+import { Alert, Modal, Pressable, RefreshControl, ScrollView, SectionList, Text, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase, errText } from '../../lib/supabase';
@@ -203,8 +204,8 @@ export default function AiList() {
         }}
       />
 
-      <Modal visible={Boolean(targetConv)} transparent animationType="fade" onRequestClose={closeOptions}>
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <Modal visible={Boolean(targetConv)} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={closeOptions}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" automaticOffset>
           <Pressable
             onPress={closeOptions}
             style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 16 }}

@@ -5,7 +5,6 @@ import {
   ActivityIndicator,
   Animated,
   FlatList,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   Text,
@@ -13,6 +12,7 @@ import {
   type TextInputInstance,
   View,
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -90,8 +90,8 @@ export function ChatView({
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: c.bg }}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top + 44 : 0}
+      behavior="padding"
+      automaticOffset
     >
       {offline && (
         <View style={{ margin: 12, marginBottom: 0, padding: 10, borderRadius: 12, backgroundColor: c.warnSoft, flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>

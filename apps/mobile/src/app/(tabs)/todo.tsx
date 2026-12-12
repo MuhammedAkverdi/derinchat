@@ -1,6 +1,7 @@
 // Todo sekmesi: açık/bitti, herkes/benimkiler, arama, ekle, işaretle, düzenle, sil
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, Text, TextInput, type TextInputInstance, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Modal, Pressable, RefreshControl, ScrollView, Text, TextInput, type TextInputInstance, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { mergeTranscriptIntoInput } from '@derinchat/core';
@@ -466,8 +467,8 @@ export default function TodoScreen() {
         }}
       />
 
-      <Modal visible={Boolean(editingTodo)} transparent animationType="fade" onRequestClose={closeEdit}>
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <Modal visible={Boolean(editingTodo)} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={closeEdit}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" automaticOffset>
           <Pressable
             onPress={closeEdit}
             style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 16 }}
