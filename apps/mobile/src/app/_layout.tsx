@@ -3,7 +3,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider, useApp } from '../state/app';
-import { useColors, useIsDark } from '../lib/theme';
+import { ThemeProvider, useColors, useIsDark } from '../lib/theme';
 import { subscribeNotificationResponses } from '../lib/notifications';
 
 function RootStack() {
@@ -31,6 +31,7 @@ function RootStack() {
         <Stack.Screen name="baslangic" options={{ title: 'Takım' }} />
         <Stack.Screen name="sohbet/[id]" options={{ title: 'DerinAI' }} />
         <Stack.Screen name="geri-bildirim" options={{ title: 'Geri Bildirim' }} />
+        <Stack.Screen name="katil/[code]" options={{ title: 'Takıma Katıl' }} />
       </Stack>
     </>
   );
@@ -39,9 +40,11 @@ function RootStack() {
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <AppProvider>
-        <RootStack />
-      </AppProvider>
+      <ThemeProvider>
+        <AppProvider>
+          <RootStack />
+        </AppProvider>
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }

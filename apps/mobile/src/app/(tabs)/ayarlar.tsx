@@ -1,28 +1,47 @@
-// Ayarlar (mobil): profil, takım ve davet kodu, AI durumu, çıkış. AI hesapları web'den yönetilir.
+// Ayarlar (mobil): profil, görünüm, takım yönetimi, AI durumu, destek ve hesap işlemleri.
 import { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase, errText } from '../../lib/supabase';
 import { useApp } from '../../state/app';
-import { useColors } from '../../lib/theme';
+import { useColors, useThemePref, type ThemePref } from '../../lib/theme';
 import { AVATAR_COLORS, Avatar, Badge, Button, Card, Input } from '../../components/ui';
 
 const WEB_URL = 'https://derinchat.vercel.app';
+const THEME_OPTIONS: { key: ThemePref; label: string }[] = [
+  { key: 'system', label: 'Sistem' },
+  { key: 'light', label: 'Açık' },
+  { key: 'dark', label: 'Koyu' },
+];
 
 export default function Ayarlar() {
   const c = useColors();
+  const { pref, setPref } = useThemePref();
   const insets = useSafeAreaInsets();
-  const { me, session, team, role, members, profiles, aiStatus, reloadTeam, signOut } = useApp();
+  const { me, session, team, role, members, profiles, aiStatus, reloadTeam, signOut, deleteAccount } = useApp();
   const [name, setName] = useState(me?.display_name ?? '');
   const [color, setColor] = useState<string>(me?.avatar_color ?? AVATAR_COLORS[0]);
   const [busy, setBusy] = useState(false);
+  const [teamName, setTeamName] = useState(team?.name ?? '');
+  const [savingTeamName, setSavingTeamName] = useState(false);
+  const [teamRpcBusy, setTeamRpcBusy] = useState(false);
+  const [delModal, setDelModal] = useState(false);
+  const [delConfirm, setDelConfirm] = useState('');
+  const [delBusy, setDelBusy] = useState(false);
+  const [delErr, setDelErr] = useState('');
 
   useEffect(() => {
     setName(me?.display_name ?? '');
     setColor(me?.avatar_color ?? AVATAR_COLORS[0]);
   }, [me?.display_name, me?.avatar_color]);
+
+  useEffect(() => {
+    setTeamName(team?.name ?? '');
+  }, [team?.name]);
+
+  const teamBusy = savingTeamName || teamRpcBusy;
 
   async function save() {
     const trimmed = name.trim();
@@ -43,6 +62,121 @@ export default function Ayarlar() {
     }
   }
 
+  async function saveTeamName() {
+    const trimmed = teamName.trim();
+    if (!team || !trimmed || trimmed === team.name || teamBusy) return;
+    setSavingTeamName(true);
+    try {
+      const { error } = await supabase.from('teams').update({ name: trimmed }).eq('id', team.id);
+      if (error) Alert.alert('Hata', errText(error));
+      else {
+        await reloadTeam();
+        Alert.alert('Kaydedildi', 'Takım adı güncellendi.');
+      }
+    } finally {
+      setSavingTeamName(false);
+    }
+  }
+
+  async function runTeamRpc(
+    fn: string,
+    args: Record<string, unknown>,
+    successTitle: string,
+    successMessage?: string,
+    errorTitle = 'Hata',
+  ) {
+    if (teamBusy) return;
+    setTeamRpcBusy(true);
+    try {
+      const { error } = await supabase.rpc(fn, args);
+      if (error) {
+        Alert.alert(errorTitle, errText(error));
+        return;
+      }
+      await reloadTeam();
+      Alert.alert(successTitle, successMessage);
+    } finally {
+      setTeamRpcBusy(false);
+    }
+  }
+
+  function confirmRegenerateInvite() {
+    if (!team || teamBusy) return;
+    Alert.alert(
+      'Davet kodunu yenile?',
+      'Eski davet kodu ve bağlantısı artık çalışmaz.',
+      [
+        { text: 'Vazgeç', style: 'cancel' },
+        {
+          text: 'Yenile',
+          style: 'destructive',
+          onPress: () => runTeamRpc('regenerate_invite', { t: team.id }, 'Yenilendi', 'Yeni davet kodu oluşturuldu.'),
+        },
+      ],
+    );
+  }
+
+  function confirmTransferCaptain(userId: string, displayName: string) {
+    if (!team || teamBusy) return;
+    Alert.alert(
+      'Kaptanlığı devret',
+      `${displayName} takımın yeni kaptanı olacak.`,
+      [
+        { text: 'Vazgeç', style: 'cancel' },
+        {
+          text: 'Devret',
+          onPress: () => runTeamRpc('transfer_captain', { t: team.id, u: userId }, 'Güncellendi', `${displayName} artık kaptan.`),
+        },
+      ],
+    );
+  }
+
+  function confirmRemoveMember(userId: string, displayName: string) {
+    if (!team || teamBusy) return;
+    Alert.alert(
+      'Üyeyi çıkar',
+      `${displayName} takımdan çıkarılacak.`,
+      [
+        { text: 'Vazgeç', style: 'cancel' },
+        {
+          text: 'Takımdan çıkar',
+          style: 'destructive',
+          onPress: () => runTeamRpc('remove_member', { t: team.id, u: userId }, 'Çıkarıldı', `${displayName} takımdan çıkarıldı.`),
+        },
+      ],
+    );
+  }
+
+  function openMemberMenu(userId: string, displayName: string, memberRole: 'captain' | 'member') {
+    if (!team || teamBusy) return;
+    const buttons: { text: string; style?: 'default' | 'cancel' | 'destructive'; onPress?: () => void }[] = [];
+    if (memberRole !== 'captain') {
+      buttons.push({ text: 'Kaptanlığı devret', onPress: () => confirmTransferCaptain(userId, displayName) });
+    }
+    buttons.push({ text: 'Takımdan çıkar', style: 'destructive', onPress: () => confirmRemoveMember(userId, displayName) });
+    buttons.push({ text: 'Vazgeç', style: 'cancel' });
+    Alert.alert(displayName, 'Üye işlemleri', buttons);
+  }
+
+  function confirmLeaveTeam() {
+    if (!team || !session?.user.id || teamBusy) return;
+    const uid = session.user.id;
+    Alert.alert(
+      'Takımdan ayrıl',
+      role === 'captain'
+        ? 'Kaptansın; başka üyeler varsa ayrılmadan önce kaptanlığı devretmen gerekir.'
+        : 'Ayrılırsan takımın sohbetlerine ve görevlerine erişemezsin.',
+      [
+        { text: 'Vazgeç', style: 'cancel' },
+        {
+          text: 'Takımdan ayrıl',
+          style: 'destructive',
+          onPress: () => runTeamRpc('remove_member', { t: team.id, u: uid }, 'Takımdan ayrıldın', undefined, 'Ayrılamazsın'),
+        },
+      ],
+    );
+  }
+
   function confirmSignOut() {
     Alert.alert('Çıkış yapılsın mı?', 'Tekrar giriş yapman gerekecek.', [
       { text: 'Vazgeç', style: 'cancel' },
@@ -50,7 +184,38 @@ export default function Ayarlar() {
     ]);
   }
 
+  function openDeleteModal() {
+    setDelConfirm('');
+    setDelErr('');
+    setDelModal(true);
+  }
+
+  function closeDeleteModal() {
+    if (!delBusy) setDelModal(false);
+  }
+
+  const canConfirmDelete = delConfirm.trim().replace(/[İı]/g, 'I').toUpperCase() === 'SIL';
+
+  async function handleDeleteAccount() {
+    if (!canConfirmDelete || delBusy) return;
+    setDelBusy(true);
+    setDelErr('');
+    try {
+      const res = await deleteAccount();
+      if (!res.ok) {
+        setDelErr(res.error || 'Hesap silinemedi.');
+      } else {
+        setDelModal(false);
+      }
+    } catch (e) {
+      setDelErr(errText(e));
+    } finally {
+      setDelBusy(false);
+    }
+  }
+
   const unchanged = name.trim() === (me?.display_name ?? '') && color === (me?.avatar_color ?? AVATAR_COLORS[0]);
+  const canSaveTeamName = Boolean(team && teamName.trim() && teamName.trim() !== team.name);
   const label = { color: c.muted, fontSize: 13 } as const;
   const sectionLabel = { fontSize: 11.5, fontWeight: '700', letterSpacing: 0.6, color: c.muted } as const;
   const visibleMembers = members.filter(m => Boolean(profiles[m.user_id]));
@@ -64,7 +229,7 @@ export default function Ayarlar() {
     {
       key: 'feedback',
       icon: 'chatbox-ellipses-outline',
-      title: 'Geri bildirim',
+      title: 'Geri bildirim gönder',
       subtitle: 'Hata bildir, fikir paylaş veya ekran görüntüsü ilet.',
       onPress: () => router.push('/geri-bildirim'),
     },
@@ -137,12 +302,62 @@ export default function Ayarlar() {
         </View>
 
         <View style={{ gap: 6 }}>
+          <Text style={sectionLabel}>GÖRÜNÜM</Text>
+          <Card>
+            <View style={{ backgroundColor: c.sidebar, borderRadius: 10, padding: 3, flexDirection: 'row', gap: 4 }}>
+              {THEME_OPTIONS.map(opt => {
+                const selected = pref === opt.key;
+                return (
+                  <Pressable
+                    key={opt.key}
+                    onPress={() => setPref(opt.key)}
+                    accessibilityRole="button"
+                    accessibilityLabel={opt.label}
+                    accessibilityState={{ selected }}
+                    style={{
+                      minHeight: 44,
+                      flex: 1,
+                      borderRadius: 8,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      paddingHorizontal: 8,
+                      backgroundColor: selected ? c.brandSolid : 'transparent',
+                    }}
+                  >
+                    <Text style={{ color: selected ? '#fff' : c.muted, fontWeight: '600', fontSize: 14 }}>
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </Card>
+        </View>
+
+        <View style={{ gap: 6 }}>
           <Text style={sectionLabel}>TAKIM</Text>
           <Card>
             <View style={{ gap: 2 }}>
-              <Text style={{ color: c.text, fontWeight: '700', fontSize: 16 }}>{team?.name}</Text>
-              <Text style={label}>{role === 'captain' ? 'Kaptansın' : 'Üyesin'} · {members.length} üye</Text>
+              <Text style={{ color: c.text, fontWeight: '700', fontSize: 16 }}>{team?.name ?? 'Takım yok'}</Text>
+              <Text style={label}>
+                {team ? `${role === 'captain' ? 'Kaptansın' : 'Üyesin'} · ${members.length} üye` : 'Henüz bir takıma bağlı değilsin.'}
+              </Text>
             </View>
+
+            {role === 'captain' && team && (
+              <View style={{ gap: 10 }}>
+                <Input label="Takım adı" value={teamName} onChangeText={setTeamName} maxLength={60} />
+                {canSaveTeamName && (
+                  <Button
+                    title="Takım adını kaydet"
+                    onPress={saveTeamName}
+                    loading={savingTeamName}
+                    disabled={!canSaveTeamName || teamRpcBusy}
+                  />
+                )}
+              </View>
+            )}
+
             {visibleMembers.length > 0 && (
               <View style={{ gap: 8 }}>
                 {visibleMembers.map((m, idx) => (
@@ -160,13 +375,58 @@ export default function Ayarlar() {
                     <Avatar name={profiles[m.user_id].display_name} color={profiles[m.user_id].avatar_color} size={28} />
                     <Text style={{ color: c.text, flex: 1 }}>{profiles[m.user_id].display_name}</Text>
                     {m.role === 'captain' && <Badge tone="brand" label="KAPTAN" />}
+                    {role === 'captain' && m.user_id !== session?.user.id && (
+                      <Pressable
+                        onPress={() => openMemberMenu(m.user_id, profiles[m.user_id].display_name, m.role)}
+                        disabled={teamBusy}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${profiles[m.user_id].display_name} üyesini yönet`}
+                        style={({ pressed }) => ({
+                          minHeight: 44,
+                          paddingHorizontal: 10,
+                          justifyContent: 'center',
+                          alignItems: 'center',
+                          borderRadius: 8,
+                          opacity: teamBusy ? 0.5 : pressed ? 0.7 : 1,
+                        })}
+                      >
+                        <Text style={{ color: c.brand, fontSize: 13.5, fontWeight: '600' }}>Yönet</Text>
+                      </Pressable>
+                    )}
                   </View>
                 ))}
               </View>
             )}
+
             {role === 'captain' && team && (
-              <Button title={`Davet et (kod: ${team.invite_code})`} variant="secondary"
-                onPress={() => Share.share({ message: `DerinChat'te ${team.name} takımına katıl. Davet kodu: ${team.invite_code}` })} />
+              <View style={{ gap: 8 }}>
+                <View style={{ backgroundColor: c.sidebar, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Text style={label}>Davet kodu</Text>
+                  <Text style={{ color: c.text, fontWeight: '700', fontSize: 14, letterSpacing: 1 }}>{team.invite_code}</Text>
+                </View>
+                <Button
+                  title="Davet paylaş"
+                  variant="secondary"
+                  onPress={() => Share.share({
+                    message: `DerinChat'te ${team.name} takımına katıl. Davet kodu: ${team.invite_code}\n${WEB_URL}/katil/${team.invite_code}`,
+                  })}
+                />
+                <Button
+                  title="Davet kodunu yenile"
+                  variant="secondary"
+                  disabled={teamBusy}
+                  onPress={confirmRegenerateInvite}
+                />
+              </View>
+            )}
+
+            {team && session?.user.id && (
+              <Button
+                title="Takımdan ayrıl"
+                variant="secondary"
+                disabled={teamBusy}
+                onPress={confirmLeaveTeam}
+              />
             )}
           </Card>
         </View>
@@ -217,8 +477,91 @@ export default function Ayarlar() {
           </Card>
         </View>
 
-        <Button title="Çıkış yap" variant="secondary" onPress={confirmSignOut} />
+        <View style={{ gap: 6 }}>
+          <Text style={sectionLabel}>HESAP</Text>
+          <Card>
+            <Button title="Çıkış yap" variant="secondary" onPress={confirmSignOut} />
+            <Pressable
+              onPress={openDeleteModal}
+              accessibilityRole="button"
+              accessibilityLabel="Hesabı kalıcı olarak sil"
+              style={({ pressed }) => ({
+                minHeight: 46,
+                borderRadius: 10,
+                paddingHorizontal: 16,
+                backgroundColor: c.dangerSoft,
+                borderWidth: 1,
+                borderColor: c.danger,
+                alignItems: 'center',
+                justifyContent: 'center',
+                opacity: pressed ? 0.85 : 1,
+                transform: [{ scale: pressed ? 0.98 : 1 }],
+              })}
+            >
+              <Text style={{ color: c.danger, fontWeight: '600', fontSize: 15 }}>Hesabı kalıcı olarak sil</Text>
+            </Pressable>
+          </Card>
+        </View>
       </ScrollView>
+
+      <Modal visible={delModal} transparent animationType="fade" onRequestClose={closeDeleteModal}>
+        <KeyboardAvoidingView
+          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            bounces={false}
+            contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 20 }}
+          >
+            <Card style={{ width: '100%', maxWidth: 420, alignSelf: 'center' }}>
+              <Text style={{ color: c.text, fontSize: 17, fontWeight: '700' }}>Hesabı kalıcı olarak sil</Text>
+              <Text style={{ color: c.muted, fontSize: 13.5, lineHeight: 19 }}>
+                Bu işlem geri alınamaz. Profilin, özel DerinAI sohbetlerin, geri bildirim kayıtların ve tek üyesi olduğun takım verileri kalıcı olarak silinir. Birden fazla üyesi olan bir takımın tek kaptanıysan önce kaptanlığı devretmelisin.
+              </Text>
+              {!!delErr && (
+                <View
+                  accessibilityRole="alert"
+                  style={{
+                    backgroundColor: c.dangerSoft,
+                    borderRadius: 10,
+                    padding: 12,
+                    borderWidth: 1,
+                    borderColor: c.danger,
+                  }}
+                >
+                  <Text style={{ color: c.danger, fontSize: 13.5, lineHeight: 19 }}>{delErr}</Text>
+                </View>
+              )}
+              <Input
+                label='Onaylamak için "SİL" yaz'
+                value={delConfirm}
+                onChangeText={setDelConfirm}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                editable={!delBusy}
+              />
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <Button
+                  title="Vazgeç"
+                  variant="secondary"
+                  style={{ flex: 1, minHeight: 44 }}
+                  disabled={delBusy}
+                  onPress={closeDeleteModal}
+                />
+                <Button
+                  title="Hesabı sil"
+                  variant="danger"
+                  style={{ flex: 1, minHeight: 44 }}
+                  loading={delBusy}
+                  disabled={!canConfirmDelete}
+                  onPress={handleDeleteAccount}
+                />
+              </View>
+            </Card>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </Modal>
     </KeyboardAvoidingView>
   );
 }

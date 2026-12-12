@@ -1,7 +1,8 @@
 // Mobil uygulama durumu: web'deki AppProvider'ın sade karşılığı (aynı tablolar, aynı kurallar)
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { supabase } from '../lib/supabase';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '@derinchat/core';
+import { errText, supabase } from '../lib/supabase';
 import { registerPushToken, unregisterPushToken } from '../lib/notifications';
 
 export interface Profile { id: string; display_name: string; avatar_color: string }
@@ -18,8 +19,11 @@ interface State {
   ready: boolean; session: Session | null; me: Profile | null; team: Team | null; role: 'captain' | 'member' | null; isAppAdmin: boolean;
   members: Member[]; profiles: Record<string, Profile>; channels: Channel[]; conversations: Conversation[];
   todos: Todo[]; authors: Record<string, string>; aiStatus: AiStatus | null;
+  unread: Record<string, number>;
   reloadTeam: () => Promise<void>; reloadTodos: () => Promise<void>; reloadConversations: () => Promise<void>; refreshAi: () => Promise<void>; on: (table: string, cb: Listener) => () => void;
+  markChannelRead: (channelId: string | null) => void;
   signOut: () => Promise<void>;
+  deleteAccount: () => Promise<{ ok: boolean; error?: string }>;
 }
 
 const Ctx = createContext<State>(null as any);
@@ -39,7 +43,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [todos, setTodos] = useState<Todo[]>([]);
   const [authors, setAuthors] = useState<Record<string, string>>({});
   const [aiStatus, setAiStatus] = useState<AiStatus | null>(null);
+  const [unread, setUnread] = useState<Record<string, number>>({});
   const listeners = useRef(new Map<string, Set<Listener>>());
+  const activeChannelRef = useRef<string | null>(null);
+  const unreadSeqRef = useRef(0);
+  const lastMarkAtRef = useRef<{ id: string; at: number } | null>(null);
   const uid = session?.user.id;
 
   useEffect(() => {
@@ -54,7 +62,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setMe(prof);
     const { data: mine } = await supabase.from('team_members').select('*').eq('user_id', uid).order('joined_at').limit(1);
     const m = mine?.[0];
-    if (!m) { setTeam(null); setRole(null); setReady(true); return; }
+    if (!m) { setTeam(null); setRole(null); setChannels([]); setMembers([]); setProfiles({}); setUnread({}); setReady(true); return; }
     const [{ data: t }, { data: ms }, { data: chs }] = await Promise.all([
       supabase.from('teams').select('*').eq('id', m.team_id).single(),
       supabase.from('team_members').select('*').eq('team_id', m.team_id),
@@ -89,7 +97,47 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (data) setAiStatus(data);
   }, [team]);
 
-  useEffect(() => { if (uid) { reloadTeam(); registerPushToken(uid); } else { setTeam(null); setMe(null); } }, [uid, reloadTeam]);
+  const loadUnread = useCallback(async () => {
+    const seq = ++unreadSeqRef.current;
+    if (!team || !uid || channels.length === 0) {
+      setUnread({});
+      return;
+    }
+    const { data: reads } = await supabase.from('channel_reads').select('*').eq('user_id', uid);
+    const lastRead = Object.fromEntries((reads ?? []).map((r: any) => [r.channel_id, r.last_read_at]));
+    const out: Record<string, number> = {};
+    await Promise.all(channels.map(async ch => {
+      // DerinAI mesajlarında user_id NULL olduğundan .neq tek başına AI mesajlarını eler
+      let q = supabase
+        .from('channel_messages')
+        .select('id', { count: 'exact', head: true })
+        .eq('channel_id', ch.id)
+        .or(`user_id.is.null,user_id.neq.${uid}`);
+      if (lastRead[ch.id]) q = q.gt('created_at', lastRead[ch.id]);
+      const { count } = await q;
+      out[ch.id] = ch.id === activeChannelRef.current ? 0 : (count ?? 0);
+    }));
+    if (seq !== unreadSeqRef.current) return;
+    setUnread(prev => {
+      const merged: Record<string, number> = {};
+      for (const ch of channels) {
+        merged[ch.id] = ch.id === activeChannelRef.current ? 0 : Math.max(out[ch.id] ?? 0, prev[ch.id] ?? 0);
+      }
+      return merged;
+    });
+  }, [team, uid, channels]);
+
+  useEffect(() => {
+    if (uid) {
+      reloadTeam();
+      registerPushToken(uid);
+    } else {
+      setTeam(null);
+      setMe(null);
+      setUnread({});
+      activeChannelRef.current = null;
+    }
+  }, [uid, reloadTeam]);
   useEffect(() => {
     if (!uid) {
       setIsAppAdmin(false);
@@ -108,6 +156,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => { cancelled = true; };
   }, [uid]);
   useEffect(() => { reloadTodos(); reloadConversations(); refreshAi(); }, [reloadTodos, reloadConversations, refreshAi]);
+  useEffect(() => { loadUnread(); }, [loadUnread]);
   useEffect(() => { if (!team) return; const t = setInterval(refreshAi, 30_000); return () => clearInterval(t); }, [team, refreshAi]);
 
   useEffect(() => {
@@ -125,8 +174,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const a = p.new as any; setAuthors(x => ({ ...x, [a.todo_id]: a.user_id }));
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'team_members', filter: `team_id=eq.${team.id}` }, () => reloadTeam())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'channels', filter: `team_id=eq.${team.id}` }, () => reloadTeam())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations', filter: `user_id=eq.${uid}` }, () => reloadConversations())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'channel_messages', filter: `team_id=eq.${team.id}` }, p => emit('channel_messages')(p))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'channel_messages', filter: `team_id=eq.${team.id}` }, p => {
+        emit('channel_messages')(p);
+        const m = p.new as any;
+        if (p.eventType === 'INSERT' && m?.user_id !== uid && m?.channel_id !== activeChannelRef.current) {
+          setUnread(u => ({ ...u, [m.channel_id]: (u[m.channel_id] ?? 0) + 1 }));
+        }
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'ai_messages', filter: `user_id=eq.${uid}` }, p => emit('ai_messages')(p))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'ai_jobs', filter: `requested_by=eq.${uid}` }, p => emit('ai_jobs')(p))
       .subscribe();
@@ -139,13 +195,65 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => { listeners.current.get(table)?.delete(cb); };
   }, []);
 
+  const markChannelRead = useCallback((channelId: string | null) => {
+    activeChannelRef.current = channelId;
+    if (!channelId) return;
+    setUnread(u => (u[channelId] === 0 ? u : { ...u, [channelId]: 0 }));
+    const nowMs = Date.now();
+    const last = lastMarkAtRef.current;
+    if (last && last.id === channelId && nowMs - last.at < 1500) return;
+    lastMarkAtRef.current = { id: channelId, at: nowMs };
+    if (uid) {
+      supabase
+        .from('channel_reads')
+        .upsert({ channel_id: channelId, user_id: uid, last_read_at: new Date().toISOString() })
+        .then(() => {});
+    }
+  }, [uid]);
+
   const signOut = useCallback(async () => {
     await unregisterPushToken();
     await supabase.auth.signOut();
     setIsAppAdmin(false);
+    setUnread({});
+    activeChannelRef.current = null;
   }, []);
 
-  const value = useMemo(() => ({ ready, session, me, team, role, isAppAdmin, members, profiles, channels, conversations, todos, authors, aiStatus, reloadTeam, reloadTodos, reloadConversations, refreshAi, on, signOut }),
-    [ready, session, me, team, role, isAppAdmin, members, profiles, channels, conversations, todos, authors, aiStatus, reloadTeam, reloadTodos, reloadConversations, refreshAi, on, signOut]);
+  const deleteAccount = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) return { ok: false, error: 'Aktif oturum bulunamadı.' };
+
+      const baseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || SUPABASE_URL;
+      const anonKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY || SUPABASE_PUBLISHABLE_KEY;
+      const res = await fetch(`${baseUrl}/functions/v1/delete-account`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          apikey: anonKey,
+          'Content-Type': 'application/json',
+        },
+      });
+      const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      if (!res.ok || body?.ok === false) {
+        return { ok: false, error: errText(body?.error || `Hesap silinemedi (${res.status})`) };
+      }
+
+      await unregisterPushToken();
+      await supabase.auth.signOut().catch(() => {});
+      setTeam(null);
+      setMe(null);
+      setIsAppAdmin(false);
+      setUnread({});
+      activeChannelRef.current = null;
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: errText(e) };
+    }
+  }, []);
+
+  const value = useMemo(() => ({ ready, session, me, team, role, isAppAdmin, members, profiles, channels, conversations, todos, authors, aiStatus, unread, reloadTeam, reloadTodos, reloadConversations, refreshAi, on, markChannelRead, signOut, deleteAccount }),
+    [ready, session, me, team, role, isAppAdmin, members, profiles, channels, conversations, todos, authors, aiStatus, unread, reloadTeam, reloadTodos, reloadConversations, refreshAi, on, markChannelRead, signOut, deleteAccount]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

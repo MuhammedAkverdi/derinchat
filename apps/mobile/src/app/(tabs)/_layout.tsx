@@ -8,11 +8,12 @@ import { useColors } from '../../lib/theme';
 export default function TabsLayout() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { ready, session, team, todos } = useApp();
+  const { ready, session, team, todos, unread } = useApp();
   if (!ready) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.bg }}><ActivityIndicator color={c.brand} /></View>;
   if (!session) return <Redirect href="/giris" />;
   if (!team) return <Redirect href="/baslangic" />;
   const open = todos.filter(t => !t.done).length;
+  const totalUnread = Object.values(unread).reduce((sum, n) => sum + n, 0);
 
   return (
     <Tabs screenOptions={{
@@ -34,7 +35,7 @@ export default function TabsLayout() {
       sceneStyle: { backgroundColor: c.bg },
     }}>
       <Tabs.Screen name="index" options={{ title: 'DerinAI', tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'sparkles' : 'sparkles-outline'} color={color as string} size={size} /> }} />
-      <Tabs.Screen name="takim" options={{ title: 'Takım', tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'chatbubbles' : 'chatbubbles-outline'} color={color as string} size={size} /> }} />
+      <Tabs.Screen name="takim" options={{ title: 'Takım', tabBarBadge: totalUnread || undefined, tabBarBadgeStyle: { backgroundColor: c.brandSolid, color: '#fff', fontSize: 11, fontWeight: '700' }, tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'chatbubbles' : 'chatbubbles-outline'} color={color as string} size={size} /> }} />
       <Tabs.Screen name="todo" options={{ title: 'Görevler', tabBarBadge: open || undefined, tabBarBadgeStyle: { backgroundColor: c.brandSolid, color: '#fff', fontSize: 11, fontWeight: '700' }, tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'checkbox' : 'checkbox-outline'} color={color as string} size={size} /> }} />
       <Tabs.Screen name="ayarlar" options={{ title: 'Ayarlar', tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'settings' : 'settings-outline'} color={color as string} size={size} /> }} />
     </Tabs>

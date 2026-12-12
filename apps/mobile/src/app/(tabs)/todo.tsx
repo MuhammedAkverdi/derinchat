@@ -1,19 +1,35 @@
-// Todo sekmesi: açık/bitti, herkes/benimkiler, arama, ekle, işaretle, sil
+// Todo sekmesi: açık/bitti, herkes/benimkiler, arama, ekle, işaretle, düzenle, sil
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, Text, TextInput, type TextInputInstance, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, Text, TextInput, type TextInputInstance, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { mergeTranscriptIntoInput } from '@derinchat/core';
 import { supabase, errText } from '../../lib/supabase';
 import { useApp, type Todo } from '../../state/app';
 import { dueLabel, localDate, useColors } from '../../lib/theme';
 import { useMobileVoiceRecorder } from '../../lib/voice';
-import { Badge, Empty } from '../../components/ui';
+import { Avatar, Badge, Button, Empty, Input } from '../../components/ui';
 import { VoiceBar, VoiceMicButton } from '../../components/VoiceBar';
+
+function offsetDate(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return localDate(d);
+}
+
+function isValidYmd(ymd: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
+  if (!m) return false;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const d = new Date(year, month - 1, day);
+  return d.getFullYear() === year && d.getMonth() === month - 1 && d.getDate() === day;
+}
 
 export default function TodoScreen() {
   const c = useColors();
-  const { todos, authors, session, role, profiles, team, aiStatus, reloadTodos } = useApp();
+  const { todos, authors, session, role, profiles, members, team, aiStatus, reloadTodos } = useApp();
   const aiOffline = Boolean(aiStatus && !aiStatus.online);
   const uid = session?.user.id;
   const { id: highlightId } = useLocalSearchParams<{ id?: string }>();
@@ -24,6 +40,11 @@ export default function TodoScreen() {
   const [adding, setAdding] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [editingTodo, setEditingTodo] = useState<Todo | null>(null);
+  const [editText, setEditText] = useState('');
+  const [editDue, setEditDue] = useState('');
+  const [editAssignee, setEditAssignee] = useState<string | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
   const addInputRef = useRef<TextInputInstance>(null);
   const voice = useMobileVoiceRecorder({
     context: 'todo',
@@ -102,6 +123,85 @@ export default function TodoScreen() {
       text: 'Sil', style: 'destructive', onPress: async () => { const { error } = await supabase.from('todos').delete().eq('id', t.id); if (error) Alert.alert('Hata', errText(error)); },
     }]);
   }
+
+  function openEdit(t: Todo) {
+    setEditingTodo(t);
+    setEditText(t.text);
+    setEditDue(t.due_date ?? '');
+    setEditAssignee(t.assignee_id ?? null);
+  }
+
+  function closeEdit() {
+    if (savingEdit) return;
+    setEditingTodo(null);
+  }
+
+  async function saveEdit() {
+    if (!editingTodo || savingEdit) return;
+    const editMine = authors[editingTodo.id] === uid;
+    const editCanToggle = editMine || editingTodo.assignee_id === uid;
+    const patch: Partial<Todo> = {};
+
+    if (editMine) {
+      const trimmedText = editText.trim();
+      if (!trimmedText) {
+        Alert.alert('Geçersiz görev', 'Görev metni boş olamaz.');
+        return;
+      }
+      patch.text = trimmedText;
+      patch.assignee_id = editAssignee;
+    }
+
+    if (editCanToggle) {
+      const trimmedDue = editDue.trim();
+      if (trimmedDue && !isValidYmd(trimmedDue)) {
+        Alert.alert('Geçersiz tarih', 'Tarihi YYYY-AA-GG biçiminde girin (ör. 2026-12-20).');
+        return;
+      }
+      patch.due_date = trimmedDue || null;
+    }
+
+    if (Object.keys(patch).length === 0) {
+      setEditingTodo(null);
+      return;
+    }
+
+    setSavingEdit(true);
+    try {
+      const { error } = await supabase.from('todos').update(patch).eq('id', editingTodo.id);
+      if (error) {
+        Alert.alert('Hata', errText(error));
+        return;
+      }
+      await reloadTodos();
+      setEditingTodo(null);
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
+  function goSource(t: Todo) {
+    const r = t.source_ref;
+    const targetMine = authors[t.id] === uid;
+    setEditingTodo(null);
+    if (r?.channel_id) {
+      router.push(`/takim?channel=${r.channel_id}`);
+    } else if (r?.conversation_id && targetMine) {
+      router.push(`/sohbet/${r.conversation_id}`);
+    }
+  }
+
+  const editMine = editingTodo ? authors[editingTodo.id] === uid : false;
+  const editCanToggle = editingTodo ? (editMine || editingTodo.assignee_id === uid) : false;
+  const editCanGoSource = editingTodo
+    ? Boolean(editingTodo.source_ref?.channel_id || (editingTodo.source_ref?.conversation_id && editMine))
+    : false;
+  const visibleMembers = useMemo(() => members.filter(m => Boolean(profiles[m.user_id])), [members, profiles]);
+  const dueChips = [
+    { label: 'Bugün', value: offsetDate(0) },
+    { label: 'Yarın', value: offsetDate(1) },
+    { label: '+7 gün', value: offsetDate(7) },
+  ];
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -270,7 +370,10 @@ export default function TodoScreen() {
         renderItem={({ item: t }) => {
           const mine = authors[t.id] === uid;
           const canToggle = mine || t.assignee_id === uid;
+          const canGoSource = Boolean(t.source_ref?.channel_id || (t.source_ref?.conversation_id && mine));
+          const canOpenSheet = canToggle || mine || canGoSource;
           const author = authors[t.id] ? profiles[authors[t.id]] : null;
+          const assignee = t.assignee_id ? profiles[t.assignee_id] : null;
           const due = !t.done ? dueLabel(t.due_date, today) : null;
           const focused = !!highlightId && t.id === highlightId;
           const toggling = togglingId === t.id;
@@ -295,7 +398,15 @@ export default function TodoScreen() {
                   {t.done && <Ionicons name="checkmark" size={15} color="#fff" />}
                 </View>
               </Pressable>
-              <View style={{ flex: 1, gap: 4 }}>
+              <Pressable
+                disabled={!canOpenSheet}
+                onPress={() => canOpenSheet && openEdit(t)}
+                onLongPress={() => mine && remove(t)}
+                delayLongPress={400}
+                accessibilityRole={canOpenSheet ? 'button' : undefined}
+                accessibilityLabel={canOpenSheet ? 'Görevi düzenle' : undefined}
+                style={{ flex: 1, gap: 4 }}
+              >
                 <Text style={{ color: t.done ? c.muted : c.text, fontSize: 15, lineHeight: 21, textDecorationLine: t.done ? 'line-through' : 'none' }}>{t.text}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                   <Text style={{ color: c.muted, fontSize: 12 }}>
@@ -303,8 +414,37 @@ export default function TodoScreen() {
                     {t.source === 'ai_chat' ? ' · DerinAI' : t.source === 'team_chat' ? ' · @derinai' : ''}
                   </Text>
                   {due && <Badge tone={dueTone(due.tone)} label={due.text} />}
+                  {assignee && (
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 4,
+                        backgroundColor: c.surface2,
+                        borderRadius: 999,
+                        paddingHorizontal: 6,
+                        paddingVertical: 2,
+                        maxWidth: 140,
+                      }}
+                    >
+                      <Avatar name={assignee.display_name} color={assignee.avatar_color} size={16} />
+                      <Text numberOfLines={1} style={{ color: c.text, fontSize: 11.5, fontWeight: '500', flexShrink: 1 }}>
+                        {assignee.display_name}
+                      </Text>
+                    </View>
+                  )}
                 </View>
-              </View>
+              </Pressable>
+              {canOpenSheet && (
+                <Pressable
+                  onPress={() => openEdit(t)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Görev seçenekleri"
+                  style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginRight: mine ? 0 : -10, marginVertical: -9 }}
+                >
+                  <Ionicons name="ellipsis-horizontal" size={18} color={c.muted} />
+                </Pressable>
+              )}
               {mine && (
                 <Pressable
                   onPress={() => remove(t)}
@@ -319,6 +459,256 @@ export default function TodoScreen() {
           );
         }}
       />
+
+      <Modal visible={Boolean(editingTodo)} transparent animationType="fade" onRequestClose={closeEdit}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <Pressable
+            onPress={closeEdit}
+            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 16 }}
+          >
+            <Pressable
+              onPress={() => {}}
+              style={{
+                backgroundColor: c.surface,
+                borderRadius: 16,
+                borderWidth: 1,
+                borderColor: c.border,
+                maxHeight: '88%',
+                overflow: 'hidden',
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  paddingLeft: 16,
+                  paddingRight: 8,
+                  paddingVertical: 10,
+                  borderBottomWidth: 1,
+                  borderBottomColor: c.border,
+                }}
+              >
+                <Text style={{ color: c.text, fontSize: 17, fontWeight: '700' }}>Görevi düzenle</Text>
+                <Pressable
+                  onPress={closeEdit}
+                  disabled={savingEdit}
+                  accessibilityRole="button"
+                  accessibilityLabel="Kapat"
+                  style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10 }}
+                >
+                  <Ionicons name="close" size={20} color={c.muted} />
+                </Pressable>
+              </View>
+
+              {editingTodo && (
+                <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 16 }}>
+                  {editMine ? (
+                    <Input
+                      label="Görev metni"
+                      value={editText}
+                      onChangeText={setEditText}
+                      maxLength={300}
+                      multiline
+                      editable={!savingEdit}
+                      style={{ minHeight: 72, textAlignVertical: 'top' }}
+                    />
+                  ) : (
+                    <View style={{ gap: 6 }}>
+                      <Text style={{ color: c.text, fontSize: 13, fontWeight: '600' }}>Görev metni</Text>
+                      <View
+                        style={{
+                          padding: 12,
+                          borderRadius: 10,
+                          borderWidth: 1,
+                          borderColor: c.border,
+                          backgroundColor: c.surface2,
+                        }}
+                      >
+                        <Text style={{ color: c.text, fontSize: 15, lineHeight: 21 }}>{editingTodo.text}</Text>
+                      </View>
+                    </View>
+                  )}
+
+                  {editCanToggle && (
+                    <View style={{ gap: 8 }}>
+                      <Text style={{ color: c.text, fontSize: 13, fontWeight: '600' }}>Son tarih</Text>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                        {dueChips.map(chip => {
+                          const active = editDue.trim() === chip.value;
+                          return (
+                            <Pressable
+                              key={chip.label}
+                              disabled={savingEdit}
+                              onPress={() => setEditDue(chip.value)}
+                              accessibilityRole="button"
+                              accessibilityState={{ selected: active }}
+                              style={{
+                                minHeight: 44,
+                                paddingHorizontal: 12,
+                                borderRadius: 10,
+                                borderWidth: 1,
+                                borderColor: active ? c.brand : c.border,
+                                backgroundColor: active ? c.brandSoft : c.bg,
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                              }}
+                            >
+                              <Text style={{ color: active ? c.brand : c.text, fontSize: 13.5, fontWeight: '600' }}>
+                                {chip.label}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                        <Pressable
+                          disabled={savingEdit}
+                          onPress={() => setEditDue('')}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: !editDue.trim() }}
+                          style={{
+                            minHeight: 44,
+                            paddingHorizontal: 12,
+                            borderRadius: 10,
+                            borderWidth: 1,
+                            borderColor: !editDue.trim() ? c.brand : c.border,
+                            backgroundColor: !editDue.trim() ? c.brandSoft : c.bg,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <Text style={{ color: !editDue.trim() ? c.brand : c.muted, fontSize: 13.5, fontWeight: '600' }}>
+                            Kaldır
+                          </Text>
+                        </Pressable>
+                      </View>
+                      <Input
+                        label="Tarih (YYYY-AA-GG)"
+                        value={editDue}
+                        onChangeText={setEditDue}
+                        placeholder="Ör. 2026-12-20"
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        editable={!savingEdit}
+                      />
+                    </View>
+                  )}
+
+                  {editMine && (
+                    <View style={{ gap: 8 }}>
+                      <Text style={{ color: c.text, fontSize: 13, fontWeight: '600' }}>Atanan kişi</Text>
+                      <View style={{ gap: 6 }}>
+                        <Pressable
+                          disabled={savingEdit}
+                          onPress={() => setEditAssignee(null)}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: editAssignee === null }}
+                          style={{
+                            minHeight: 44,
+                            paddingHorizontal: 12,
+                            paddingVertical: 8,
+                            borderRadius: 10,
+                            borderWidth: 1,
+                            borderColor: editAssignee === null ? c.brand : c.border,
+                            backgroundColor: editAssignee === null ? c.brandSoft : c.bg,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 10,
+                          }}
+                        >
+                          <View
+                            style={{
+                              width: 24,
+                              height: 24,
+                              borderRadius: 7,
+                              backgroundColor: c.surface2,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            <Ionicons name="person-outline" size={14} color={c.muted} />
+                          </View>
+                          <Text style={{ flex: 1, color: editAssignee === null ? c.brand : c.text, fontSize: 14, fontWeight: '600' }}>
+                            Kimse
+                          </Text>
+                          {editAssignee === null && <Ionicons name="checkmark" size={18} color={c.brand} />}
+                        </Pressable>
+                        {visibleMembers.map(m => {
+                          const p = profiles[m.user_id];
+                          const active = editAssignee === m.user_id;
+                          return (
+                            <Pressable
+                              key={m.user_id}
+                              disabled={savingEdit}
+                              onPress={() => setEditAssignee(m.user_id)}
+                              accessibilityRole="button"
+                              accessibilityState={{ selected: active }}
+                              style={{
+                                minHeight: 44,
+                                paddingHorizontal: 12,
+                                paddingVertical: 8,
+                                borderRadius: 10,
+                                borderWidth: 1,
+                                borderColor: active ? c.brand : c.border,
+                                backgroundColor: active ? c.brandSoft : c.bg,
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 10,
+                              }}
+                            >
+                              <Avatar name={p.display_name} color={p.avatar_color} size={24} />
+                              <Text numberOfLines={1} style={{ flex: 1, color: active ? c.brand : c.text, fontSize: 14, fontWeight: '600' }}>
+                                {p.display_name}
+                              </Text>
+                              {active && <Ionicons name="checkmark" size={18} color={c.brand} />}
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  )}
+
+                  {editCanGoSource && (
+                    <Button
+                      title="Kaynak mesaja git"
+                      variant="secondary"
+                      disabled={savingEdit}
+                      onPress={() => goSource(editingTodo)}
+                    />
+                  )}
+                </ScrollView>
+              )}
+
+              <View
+                style={{
+                  flexDirection: 'row',
+                  gap: 10,
+                  padding: 14,
+                  borderTopWidth: 1,
+                  borderTopColor: c.border,
+                  backgroundColor: c.surface,
+                }}
+              >
+                <Button
+                  title="Vazgeç"
+                  variant="secondary"
+                  disabled={savingEdit}
+                  onPress={closeEdit}
+                  style={{ flex: 1 }}
+                />
+                {(editMine || editCanToggle) && (
+                  <Button
+                    title="Kaydet"
+                    loading={savingEdit}
+                    disabled={savingEdit || (editMine && !editText.trim())}
+                    onPress={saveEdit}
+                    style={{ flex: 1 }}
+                  />
+                )}
+              </View>
+            </Pressable>
+          </Pressable>
+        </KeyboardAvoidingView>
+      </Modal>
     </View>
   );
 }

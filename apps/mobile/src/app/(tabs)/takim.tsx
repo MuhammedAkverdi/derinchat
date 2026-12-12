@@ -1,16 +1,19 @@
-// Takım sohbeti: kanal seçici + mesajlar; @derinai ile AI çağrılır
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+// Takım sohbeti: kanal seçici + okunmamış rozet + yeni kanal + mesajlar; @derinai ile AI çağrılır
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { supabase, errText } from '../../lib/supabase';
 import { useApp } from '../../state/app';
 import { useColors } from '../../lib/theme';
 import { ChatView, type ChatMsg } from '../../components/ChatView';
-import { Empty } from '../../components/ui';
+import { Button, Empty, Input } from '../../components/ui';
+
+const CHANNEL_NAME_RE = /^[a-z0-9ğüşıöç-]{1,32}$/;
 
 export default function Takim() {
   const c = useColors();
-  const { channels, team, session, profiles, on, aiStatus } = useApp();
+  const { channels, team, role, session, profiles, on, aiStatus, unread, markChannelRead, reloadTeam } = useApp();
   const uid = session?.user.id;
   const { channel: paramChannelId } = useLocalSearchParams<{ channel?: string }>();
   const [chId, setChId] = useState<string | null>(paramChannelId ?? null);
@@ -20,7 +23,24 @@ export default function Takim() {
   const channel = channels.find(x => x.id === chId) ?? channels[0];
   const [msgs, setMsgs] = useState<any[] | null>(null);
   const [pending, setPending] = useState(false);
+  const [newChOpen, setNewChOpen] = useState(false);
+  const [chName, setChName] = useState('');
+  const [chTopic, setChTopic] = useState('');
+  const [chErr, setChErr] = useState('');
+  const [creatingCh, setCreatingCh] = useState(false);
   const tmpSeqRef = useRef(0);
+  const isFocusedRef = useRef(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      isFocusedRef.current = true;
+      if (channel?.id) markChannelRead(channel.id);
+      return () => {
+        isFocusedRef.current = false;
+        markChannelRead(null);
+      };
+    }, [channel?.id, markChannelRead]),
+  );
 
   useEffect(() => {
     if (!channel) return;
@@ -30,9 +50,8 @@ export default function Takim() {
       .then(({ data }) => { if (!cancelled) setMsgs((data ?? []).reverse()); });
     supabase.from('ai_jobs').select('id').eq('channel_id', channel.id).in('status', ['queued', 'running'])
       .then(({ data }) => { if (!cancelled) setPending(!!data?.length); });
-    if (uid) supabase.from('channel_reads').upsert({ channel_id: channel.id, user_id: uid, last_read_at: new Date().toISOString() }).then(() => {});
     return () => { cancelled = true; };
-  }, [channel?.id, uid]);
+  }, [channel?.id]);
 
   useEffect(() => {
     if (!channel) return;
@@ -54,10 +73,11 @@ export default function Takim() {
             ];
       });
       if (p.new.user_id === null) setPending(false);
+      if (isFocusedRef.current) markChannelRead(channel.id);
     });
     const b = on('ai_jobs', p => { if (p.new.channel_id === channel.id) setPending(p.new.status === 'queued' || p.new.status === 'running'); });
     return () => { a(); b(); };
-  }, [on, channel]);
+  }, [on, channel, uid, markChannelRead]);
 
   const chat: ChatMsg[] = useMemo(() => (msgs ?? []).map(m => {
     const p = m.user_id ? profiles[m.user_id] : null;
@@ -95,9 +115,56 @@ export default function Takim() {
     }
   }
 
+  function openNewChannel() {
+    setChName('');
+    setChTopic('');
+    setChErr('');
+    setNewChOpen(true);
+  }
+
+  function closeNewChannel() {
+    if (creatingCh) return;
+    setNewChOpen(false);
+  }
+
+  async function createChannel() {
+    if (!team || creatingCh) return;
+    const normalized = chName.trim().toLocaleLowerCase('tr').replace(/\s+/g, '-');
+    if (!CHANNEL_NAME_RE.test(normalized)) {
+      setChErr('Kanal adı 1–32 karakter olmalı; yalnızca küçük harf, rakam veya tire (-) içerebilir.');
+      return;
+    }
+    setCreatingCh(true);
+    setChErr('');
+    try {
+      const { data, error } = await supabase
+        .from('channels')
+        .insert({ team_id: team.id, name: normalized, topic: chTopic.trim() })
+        .select('id')
+        .single();
+      if (error || !data) {
+        setChErr(
+          error && /duplicate|unique/i.test(error.message)
+            ? 'Bu adda bir kanal zaten var.'
+            : error
+              ? errText(error)
+              : 'Kanal oluşturulamadı.',
+        );
+        return;
+      }
+      await reloadTeam();
+      setChId(data.id);
+      setNewChOpen(false);
+      setChName('');
+      setChTopic('');
+    } finally {
+      setCreatingCh(false);
+    }
+  }
+
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      {channels.length > 1 && (
+      {(channels.length > 1 || role === 'captain') && (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -106,6 +173,7 @@ export default function Takim() {
         >
           {channels.map(x => {
             const selected = x.id === channel.id;
+            const unreadCount = unread[x.id] ?? 0;
             return (
               <Pressable
                 key={x.id}
@@ -128,9 +196,47 @@ export default function Takim() {
               >
                 <Text style={{ color: selected ? c.brand : c.muted, fontWeight: '700', fontSize: 14 }}>#</Text>
                 <Text style={{ color: selected ? c.brand : c.muted, fontWeight: selected ? '700' : '600', fontSize: 14 }}>{x.name}</Text>
+                {!selected && unreadCount > 0 && (
+                  <View
+                    style={{
+                      backgroundColor: c.brandSolid,
+                      borderRadius: 999,
+                      paddingHorizontal: 6,
+                      paddingVertical: 1,
+                      marginLeft: 3,
+                    }}
+                  >
+                    <Text style={{ color: '#fff', fontSize: 11, fontWeight: '700', fontVariant: ['tabular-nums'] }}>
+                      {unreadCount > 99 ? '99+' : unreadCount}
+                    </Text>
+                  </View>
+                )}
               </Pressable>
             );
           })}
+          {role === 'captain' && (
+            <Pressable
+              onPress={openNewChannel}
+              accessibilityRole="button"
+              accessibilityLabel="Yeni kanal oluştur"
+              style={({ pressed }) => ({
+                minHeight: 44,
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                borderRadius: 10,
+                borderWidth: 1,
+                borderColor: c.border,
+                backgroundColor: pressed ? c.surface2 : 'transparent',
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 4,
+              })}
+            >
+              <Ionicons name="add" size={16} color={c.text} />
+              <Text style={{ color: c.text, fontWeight: '600', fontSize: 13.5 }}>Yeni</Text>
+            </Pressable>
+          )}
         </ScrollView>
       )}
       <ChatView
@@ -144,6 +250,97 @@ export default function Takim() {
         empty={<Empty icon="chatbubbles-outline" title={`#${channel.name}`} text="Takımınla burada yazış. DerinAI'dan yardım için mesajına @derinai yaz." />}
         voiceContext="channel"
       />
+
+      <Modal visible={newChOpen} transparent animationType="fade" onRequestClose={closeNewChannel}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <Pressable
+            onPress={closeNewChannel}
+            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 16 }}
+          >
+            <Pressable
+              onPress={() => {}}
+              style={{
+                backgroundColor: c.surface,
+                borderRadius: 16,
+                borderWidth: 1,
+                borderColor: c.border,
+                overflow: 'hidden',
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  paddingLeft: 16,
+                  paddingRight: 8,
+                  paddingVertical: 10,
+                  borderBottomWidth: 1,
+                  borderBottomColor: c.border,
+                }}
+              >
+                <Text style={{ color: c.text, fontSize: 17, fontWeight: '700' }}>Yeni kanal</Text>
+                <Pressable
+                  onPress={closeNewChannel}
+                  disabled={creatingCh}
+                  accessibilityRole="button"
+                  accessibilityLabel="Kapat"
+                  style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10 }}
+                >
+                  <Ionicons name="close" size={20} color={c.muted} />
+                </Pressable>
+              </View>
+
+              <ScrollView keyboardShouldPersistTaps="handled" bounces={false} contentContainerStyle={{ padding: 16, gap: 12 }}>
+                <View style={{ gap: 4 }}>
+                  <Input
+                    label="Kanal adı"
+                    value={chName}
+                    onChangeText={v => {
+                      setChName(v.toLocaleLowerCase('tr').replace(/\s+/g, '-'));
+                      if (chErr) setChErr('');
+                    }}
+                    placeholder="ör. tasarim"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    maxLength={32}
+                    editable={!creatingCh}
+                  />
+                  <Text style={{ color: c.muted, fontSize: 12 }}>Küçük harf, rakam veya tire (-)</Text>
+                </View>
+
+                <Input
+                  label="Açıklama (isteğe bağlı)"
+                  value={chTopic}
+                  onChangeText={setChTopic}
+                  placeholder="Bu kanal ne için?"
+                  maxLength={200}
+                  editable={!creatingCh}
+                />
+
+                {!!chErr && <Text style={{ color: c.danger, fontSize: 13 }}>{chErr}</Text>}
+
+                <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
+                  <Button
+                    title="Vazgeç"
+                    variant="secondary"
+                    disabled={creatingCh}
+                    onPress={closeNewChannel}
+                    style={{ flex: 1 }}
+                  />
+                  <Button
+                    title="Oluştur"
+                    loading={creatingCh}
+                    disabled={creatingCh || !chName.trim()}
+                    onPress={createChannel}
+                    style={{ flex: 1 }}
+                  />
+                </View>
+              </ScrollView>
+            </Pressable>
+          </Pressable>
+        </KeyboardAvoidingView>
+      </Modal>
     </View>
   );
 }
