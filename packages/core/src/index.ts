@@ -8,3 +8,4 @@ export * from './env.ts';
 export * from './retrieval.ts';
 export * from './dream.ts';
 export * from './transcribe.ts';
+export * from './feedback.ts';
