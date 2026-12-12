@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { AppState, Platform, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -8,7 +8,10 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { AppProvider, useApp } from '../state/app';
 import { ThemeProvider, useColors, useIsDark, useThemeHydrated } from '../lib/theme';
 import { subscribeNotificationResponses } from '../lib/notifications';
+import { canCheckOtaUpdates, checkAndFetchOtaUpdate } from '../lib/updates';
 import { OfflineBanner } from '../components/OfflineBanner';
+
+const OTA_CHECK_THROTTLE_MS = 5 * 60 * 1000;
 
 if (Platform.OS !== 'web') {
   void SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -43,6 +46,22 @@ function RootStack() {
     if (!ready || !session) return;
     return subscribeNotificationResponses();
   }, [ready, session]);
+
+  const lastOtaCheckRef = useRef(0);
+  useEffect(() => {
+    if (!canCheckOtaUpdates()) return;
+    const maybeCheck = () => {
+      const now = Date.now();
+      if (now - lastOtaCheckRef.current < OTA_CHECK_THROTTLE_MS) return;
+      lastOtaCheckRef.current = now;
+      void checkAndFetchOtaUpdate().catch(() => {});
+    };
+    maybeCheck();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') maybeCheck();
+    });
+    return () => sub.remove();
+  }, []);
 
   return (
     <View style={{ flex: 1 }} onLayout={() => setLayoutReady(true)}>

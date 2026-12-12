@@ -13,7 +13,7 @@
       "buildNumber": "1"
     },
     "android": {
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#0b1b3f",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -33,6 +33,15 @@
       "favicon": "./assets/favicon.png"
     },
     "scheme": "derinchat",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/349e934e-be26-4148-a829-ade46654f992",
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
     "plugins": [
       "expo-router",
       "expo-sqlite",

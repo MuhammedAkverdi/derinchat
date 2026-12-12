@@ -1,6 +1,6 @@
 // Ayarlar (mobil): profil, görünüm, takım yönetimi, AI durumu, destek ve hesap işlemleri.
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, AppState, Linking, Modal, Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Linking, Modal, Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,6 +10,7 @@ import { useApp } from '../../state/app';
 import { useColors, useThemePref, type ThemePref } from '../../lib/theme';
 import { hapticLight, hapticSuccess } from '../../lib/haptics';
 import { enableNotificationsOrOpenSettings, getPushPermissionState, registerPushToken, type PushPermState } from '../../lib/notifications';
+import { checkAndFetchOtaUpdate, getAppVersionLabel, reloadForOtaUpdate } from '../../lib/updates';
 import { AVATAR_COLORS, Avatar, Badge, Button, Card, Input } from '../../components/ui';
 
 const WEB_URL = 'https://derinchat.vercel.app';
@@ -35,6 +36,7 @@ export default function Ayarlar() {
   const [delBusy, setDelBusy] = useState(false);
   const [delErr, setDelErr] = useState('');
   const [pushPerm, setPushPerm] = useState<PushPermState>('undetermined');
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
 
   const refreshPushPerm = useCallback(async (isActive?: () => boolean) => {
     try {
@@ -62,6 +64,33 @@ export default function Ayarlar() {
       };
     }, [refreshPushPerm]),
   );
+
+  async function handleCheckUpdate() {
+    if (checkingUpdate) return;
+    setCheckingUpdate(true);
+    try {
+      const result = await checkAndFetchOtaUpdate();
+      if (result === 'updated') {
+        hapticSuccess();
+        Alert.alert(
+          'Güncelleme hazır',
+          'Yeni sürüm indirildi. Şimdi uygulansın mı?',
+          [
+            { text: 'Sonra', style: 'cancel' },
+            { text: 'Şimdi yenile', onPress: () => { void reloadForOtaUpdate().catch((err) => Alert.alert('Yenilenemedi', errText(err))); } },
+          ],
+        );
+      } else if (result === 'up-to-date') {
+        Alert.alert('Güncel', 'Uygulama en son sürümde.');
+      } else {
+        Alert.alert('Bilgi', 'Otomatik güncelleme yalnızca kurulu mobil uygulamada aktif.');
+      }
+    } catch (e) {
+      Alert.alert('Kontrol edilemedi', errText(e));
+    } finally {
+      setCheckingUpdate(false);
+    }
+  }
 
   useEffect(() => {
     setName(me?.display_name ?? '');
@@ -547,6 +576,43 @@ export default function Ayarlar() {
                 <Ionicons name="chevron-forward" size={18} color={c.muted} />
               </Pressable>
             ))}
+          </Card>
+        </View>
+
+        <View style={{ gap: 6 }}>
+          <Text style={sectionLabel}>UYGULAMA</Text>
+          <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
+            <Pressable
+              onPress={handleCheckUpdate}
+              disabled={checkingUpdate}
+              accessibilityRole="button"
+              accessibilityLabel="Güncellemeleri kontrol et"
+              style={({ pressed }) => ({
+                minHeight: 48,
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+                backgroundColor: pressed ? c.surface2 : 'transparent',
+                opacity: checkingUpdate ? 0.75 : 1,
+              })}
+            >
+              <Ionicons name="cloud-download-outline" size={20} color={c.muted} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={{ color: c.text, fontSize: 15, fontWeight: '600' }}>
+                  {checkingUpdate ? 'Kontrol ediliyor…' : 'Güncellemeleri kontrol et'}
+                </Text>
+                <Text style={{ color: c.muted, fontSize: 12.5 }}>
+                  Sürüm {getAppVersionLabel()} · APK indirmeden güncellenir
+                </Text>
+              </View>
+              {checkingUpdate ? (
+                <ActivityIndicator size="small" color={c.brand} />
+              ) : (
+                <Ionicons name="chevron-forward" size={18} color={c.muted} />
+              )}
+            </Pressable>
           </Card>
         </View>
 
