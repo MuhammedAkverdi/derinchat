@@ -1,16 +1,20 @@
 // Todo sekmesi: açık/bitti, herkes/benimkiler, arama, ekle, işaretle, sil
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, Text, TextInput, type TextInputInstance, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { mergeTranscriptIntoInput } from '@derinchat/core';
 import { supabase, errText } from '../../lib/supabase';
 import { useApp, type Todo } from '../../state/app';
 import { dueLabel, localDate, useColors } from '../../lib/theme';
+import { useMobileVoiceRecorder } from '../../lib/voice';
 import { Badge, Empty } from '../../components/ui';
+import { VoiceBar, VoiceMicButton } from '../../components/VoiceBar';
 
 export default function TodoScreen() {
   const c = useColors();
-  const { todos, authors, session, role, profiles, team, reloadTodos } = useApp();
+  const { todos, authors, session, role, profiles, team, aiStatus, reloadTodos } = useApp();
+  const aiOffline = Boolean(aiStatus && !aiStatus.online);
   const uid = session?.user.id;
   const { id: highlightId } = useLocalSearchParams<{ id?: string }>();
   const [tab, setTab] = useState<'open' | 'done'>('open');
@@ -20,6 +24,21 @@ export default function TodoScreen() {
   const [adding, setAdding] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const addInputRef = useRef<TextInputInstance>(null);
+  const voice = useMobileVoiceRecorder({
+    context: 'todo',
+    disabled: adding,
+    onResult: (transcript: string) => {
+      setText(prev => mergeTranscriptIntoInput(prev, transcript, 300));
+      requestAnimationFrame(() => addInputRef.current?.focus());
+    },
+  });
+
+  useEffect(() => {
+    if (tab !== 'open' && voice.state !== 'idle') {
+      voice.cancel();
+    }
+  }, [tab, voice.state, voice.cancel]);
 
   useEffect(() => {
     if (!highlightId) return;
@@ -172,19 +191,45 @@ export default function TodoScreen() {
         </View>
 
         {tab === 'open' && (
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <TextInput value={text} onChangeText={setText} onSubmitEditing={add} placeholder="Todo ekle" placeholderTextColor={c.muted} returnKeyType="done" editable={!adding}
-              style={{ flex: 1, minHeight: 44, borderWidth: 1, borderColor: c.border, borderRadius: 12, paddingHorizontal: 12, fontSize: 16, color: c.text, backgroundColor: c.bg }} />
-            <Pressable
-              onPress={add}
-              disabled={!text.trim() || adding}
-              accessibilityRole="button"
-              accessibilityLabel="Ekle"
-              accessibilityState={{ disabled: !text.trim() || adding, busy: adding }}
-              style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: c.brandSolid, alignItems: 'center', justifyContent: 'center', opacity: !text.trim() || adding ? 0.5 : 1 }}
-            >
-              {adding ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="add" size={22} color="#fff" />}
-            </Pressable>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {voice.state !== 'idle' ? (
+              <VoiceBar
+                state={voice.state}
+                elapsedMs={voice.elapsedMs}
+                onStop={() => { void voice.stop(); }}
+                onCancel={voice.cancel}
+              />
+            ) : (
+              <>
+                <TextInput
+                  ref={addInputRef}
+                  value={text}
+                  onChangeText={setText}
+                  onSubmitEditing={() => { if (voice.state === 'idle') add(); }}
+                  placeholder="Todo ekle"
+                  placeholderTextColor={c.muted}
+                  returnKeyType="done"
+                  editable={!adding}
+                  style={{ flex: 1, minHeight: 44, borderWidth: 1, borderColor: c.border, borderRadius: 12, paddingHorizontal: 12, fontSize: 16, color: c.text, backgroundColor: c.bg }}
+                />
+                <VoiceMicButton
+                  state={voice.state}
+                  disabled={adding}
+                  aiOffline={aiOffline}
+                  onStart={() => { void voice.start(); }}
+                />
+                <Pressable
+                  onPress={add}
+                  disabled={!text.trim() || adding}
+                  accessibilityRole="button"
+                  accessibilityLabel="Ekle"
+                  accessibilityState={{ disabled: !text.trim() || adding, busy: adding }}
+                  style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: c.brandSolid, alignItems: 'center', justifyContent: 'center', opacity: !text.trim() || adding ? 0.5 : 1 }}
+                >
+                  {adding ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="add" size={22} color="#fff" />}
+                </Pressable>
+              </>
+            )}
           </View>
         )}
       </View>

@@ -191,6 +191,7 @@ export default function Sohbet() {
         hasTabBar={false}
         loading={msgs === null}
         empty={emptyState}
+        voiceContext="ai_chat"
       />
     </>
   );

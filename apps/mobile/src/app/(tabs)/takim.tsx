@@ -143,6 +143,7 @@ export default function Takim() {
         hasTabBar={true}
         loading={msgs === null}
         empty={<Empty icon="chatbubbles-outline" title={`#${channel.name}`} text="Takımınla burada yazış. DerinAI'dan yardım için mesajına @derinai yaz." />}
+        voiceContext="channel"
       />
     </View>
   );

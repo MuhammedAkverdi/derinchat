@@ -39,6 +39,12 @@
         {
           "color": "#0b1b3f"
         }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "DerinChat, sesli mesajlarını metne dönüştürmek için mikrofonuna erişir."
+        }
       ]
     ],
     "experiments": {

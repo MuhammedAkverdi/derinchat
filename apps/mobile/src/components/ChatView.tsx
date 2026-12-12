@@ -10,13 +10,18 @@ import {
   Pressable,
   Text,
   TextInput,
+  type TextInputInstance,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { mergeTranscriptIntoInput, type TranscribeContext } from '@derinchat/core';
 import { dayLabel, sameDay, timeOf, useColors } from '../lib/theme';
+import { useMobileVoiceRecorder } from '../lib/voice';
+import { useApp } from '../state/app';
 import { Avatar, Skeleton } from './ui';
+import { VoiceBar, VoiceMicButton } from './VoiceBar';
 
 export interface ChatMsg { id: string; name: string; color?: string; ai: boolean; mine: boolean; content: string; meta: any; created_at: string; forName?: string }
 
@@ -35,6 +40,7 @@ export function ChatView({
   offline,
   hasTabBar,
   loading,
+  voiceContext = 'ai_chat',
 }: {
   messages: ChatMsg[];
   typing?: boolean;
@@ -44,11 +50,23 @@ export function ChatView({
   offline?: boolean;
   hasTabBar?: boolean;
   loading?: boolean;
+  voiceContext?: TranscribeContext;
 }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
+  const { aiStatus } = useApp();
+  const aiOffline = Boolean(aiStatus && !aiStatus.online);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const inputRef = useRef<TextInputInstance>(null);
+  const voice = useMobileVoiceRecorder({
+    context: voiceContext,
+    disabled: busy,
+    onResult: (transcript: string) => {
+      setText(prev => mergeTranscriptIntoInput(prev, transcript, 8000));
+      requestAnimationFrame(() => inputRef.current?.focus());
+    },
+  });
   const data = [...messages].reverse();
   const sendDisabled = !text.trim() || busy;
 
@@ -168,27 +186,52 @@ export function ChatView({
           backgroundColor: c.surface,
         }}
       >
-        <TextInput value={text} onChangeText={setText} placeholder={placeholder} placeholderTextColor={c.muted} multiline maxLength={8000}
-          accessibilityLabel="Mesaj"
-          style={{ flex: 1, minHeight: 42, maxHeight: 140, borderRadius: 14, borderWidth: 1, borderColor: c.border, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 10, fontSize: 16, color: c.text, backgroundColor: c.bg }} />
-        <Pressable
-          onPress={send}
-          disabled={sendDisabled}
-          accessibilityRole="button"
-          accessibilityLabel="Gönder"
-          accessibilityState={{ disabled: sendDisabled, busy }}
-          style={{
-            width: 44,
-            height: 44,
-            borderRadius: 14,
-            backgroundColor: c.brandSolid,
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: sendDisabled ? 0.4 : 1,
-          }}
-        >
-          {busy ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="arrow-up" size={20} color="#fff" />}
-        </Pressable>
+        {voice.state !== 'idle' ? (
+          <VoiceBar
+            state={voice.state}
+            elapsedMs={voice.elapsedMs}
+            onStop={() => { void voice.stop(); }}
+            onCancel={voice.cancel}
+          />
+        ) : (
+          <>
+            <TextInput
+              ref={inputRef}
+              value={text}
+              onChangeText={setText}
+              placeholder={placeholder}
+              placeholderTextColor={c.muted}
+              multiline
+              maxLength={8000}
+              accessibilityLabel="Mesaj"
+              style={{ flex: 1, minHeight: 42, maxHeight: 140, borderRadius: 14, borderWidth: 1, borderColor: c.border, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 10, fontSize: 16, color: c.text, backgroundColor: c.bg }}
+            />
+            <VoiceMicButton
+              state={voice.state}
+              disabled={busy}
+              aiOffline={aiOffline}
+              onStart={() => { void voice.start(); }}
+            />
+            <Pressable
+              onPress={send}
+              disabled={sendDisabled}
+              accessibilityRole="button"
+              accessibilityLabel="Gönder"
+              accessibilityState={{ disabled: sendDisabled, busy }}
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: 14,
+                backgroundColor: c.brandSolid,
+                alignItems: 'center',
+                justifyContent: 'center',
+                opacity: sendDisabled ? 0.4 : 1,
+              }}
+            >
+              {busy ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="arrow-up" size={20} color="#fff" />}
+            </Pressable>
+          </>
+        )}
       </View>
     </KeyboardAvoidingView>
   );
