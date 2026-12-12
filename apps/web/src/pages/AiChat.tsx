@@ -177,7 +177,7 @@ export function AiChatPage() {
             </div>
           )} />
       )}
-      {!notFound && <Composer onSend={send} placeholder="DerinAI'a yaz…" autoFocus />}
+      {!notFound && <Composer onSend={send} placeholder="DerinAI'a yaz…" voiceContext="ai_chat" autoFocus />}
       <Modal open={renaming} onClose={() => !renamingBusy && setRenaming(false)} title="Sohbeti yeniden adlandır"
         footer={<>
           <Button variant="secondary" disabled={renamingBusy} onClick={() => setRenaming(false)}>Vazgeç</Button>

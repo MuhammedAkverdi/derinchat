@@ -158,6 +158,8 @@ body {
 .dc-countdown { animation: dc-countdown 3s linear forwards; transform-origin: left; }
 @keyframes dc-check-pop { 0% { transform: scale(.65) } 60% { transform: scale(1.12) } 100% { transform: scale(1) } }
 .dc-check-pop { animation: dc-check-pop 220ms var(--ease-out); }
+@keyframes dc-rec-dot { 0%, 100% { opacity: 1; transform: scale(1) } 50% { opacity: .45; transform: scale(.85) } }
+.dc-rec-dot { animation: dc-rec-dot 1.1s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -165,7 +167,7 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .typing-dot, .fade-in, .dc-pop, .dc-backdrop, .dc-slide-left, .dc-slide-right, .dc-toast-in, .dc-shimmer, .dc-breathe, .dc-countdown, .dc-check-pop {
+  .typing-dot, .fade-in, .dc-pop, .dc-backdrop, .dc-slide-left, .dc-slide-right, .dc-toast-in, .dc-shimmer, .dc-breathe, .dc-countdown, .dc-check-pop, .dc-rec-dot {
     animation: none !important;
   }
 }

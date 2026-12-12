@@ -6,7 +6,10 @@ import { supabase, errText } from '../lib/supabase';
 import { useApp } from '../state/app';
 import { cx, dueLabel, localDate, relative } from '../lib/format';
 import type { Todo } from '../lib/types';
+import { mergeTranscriptIntoInput } from '@derinchat/core';
 import { Avatar, Button, IconButton, Menu, MenuItem, Modal, useToast } from './ui';
+import { useVoiceRecorder } from '../lib/voice';
+import { VoiceButton, VoiceRecordingBar } from './VoiceRecorder';
 
 export function useTodoPerms(t: Todo) {
   const { session, authors, role } = useApp();
@@ -189,10 +192,26 @@ export function TodoItem({ todo: t, compact, highlight }: { todo: Todo; compact?
 
 /** Hızlı todo ekleme satırı */
 export function AddTodo({ autoFocus, compact }: { autoFocus?: boolean; compact?: boolean }) {
-  const { team } = useApp();
+  const { team, aiStatus } = useApp();
   const toast = useToast();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const aiOffline = Boolean(aiStatus && !aiStatus.online);
+  const voice = useVoiceRecorder({
+    context: 'todo',
+    disabled: busy,
+    onResult: (transcript: string) => {
+      setText(prev => mergeTranscriptIntoInput(prev, transcript, 300));
+    },
+  });
+  const prevVoiceStateRef = useRef(voice.state);
+  useEffect(() => {
+    if (prevVoiceStateRef.current !== 'idle' && voice.state === 'idle') {
+      requestAnimationFrame(() => inputRef.current?.focus());
+    }
+    prevVoiceStateRef.current = voice.state;
+  }, [voice.state]);
   async function add() {
     if (!team || !text.trim() || busy) return;
     setBusy(true);
@@ -205,18 +224,25 @@ export function AddTodo({ autoFocus, compact }: { autoFocus?: boolean; compact?:
     }
   }
   return (
-    <form onSubmit={e => { e.preventDefault(); add(); }}
+    <form onSubmit={e => { e.preventDefault(); if (voice.state !== 'idle') return; add(); }}
       className="flex items-center gap-2 rounded-xl border border-dashed border-line bg-surface px-3 py-1.5 transition-colors focus-within:border-brand focus-within:border-solid focus-within:ring-2 focus-within:ring-brand/15">
-      <Plus className="size-4 shrink-0 text-muted" aria-hidden="true" />
-      <input name="new-todo" aria-label="Yeni todo ekle" value={text} onChange={e => setText(e.target.value)} autoFocus={autoFocus} disabled={busy} maxLength={300}
-        placeholder="Todo ekle ve Enter'a bas" className="min-h-10 sm:min-h-8 flex-1 bg-transparent text-[14px] outline-none placeholder:text-muted/70" />
-      <button type="submit" disabled={!text.trim() || busy} aria-label="Todo ekle"
-        className={cx(
-          'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-brand-solid text-[13px] font-medium text-white transition-[background-color,transform,opacity] duration-150 hover:bg-brand-solid-hover active:scale-[0.96] disabled:pointer-events-none disabled:opacity-40',
-          compact ? 'size-11 sm:size-8' : 'min-h-11 sm:min-h-8 px-3',
-        )}>
-        {busy ? <Loader2 className="size-4 animate-spin" /> : compact ? <Plus className="size-4" /> : 'Ekle'}
-      </button>
+      {voice.state !== 'idle' ? (
+        <VoiceRecordingBar compact={compact} state={voice.state} elapsedMs={voice.elapsedMs} levels={voice.levels} onStop={voice.stop} onCancel={voice.cancel} />
+      ) : (
+        <>
+          <Plus className="size-4 shrink-0 text-muted" aria-hidden="true" />
+          <input ref={inputRef} name="new-todo" aria-label="Yeni todo ekle" value={text} onChange={e => setText(e.target.value)} autoFocus={autoFocus} disabled={busy} maxLength={300}
+            placeholder="Todo ekle ve Enter'a bas" className="min-h-10 sm:min-h-8 min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-muted/70" />
+          <VoiceButton compact state={voice.state} supported={voice.supported} disabled={busy} aiOffline={aiOffline} onStart={voice.start} />
+          <button type="submit" disabled={!text.trim() || busy} aria-label="Todo ekle"
+            className={cx(
+              'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-brand-solid text-[13px] font-medium text-white transition-[background-color,transform,opacity] duration-150 hover:bg-brand-solid-hover active:scale-[0.96] disabled:pointer-events-none disabled:opacity-40',
+              compact ? 'size-11 sm:size-8' : 'min-h-11 sm:min-h-8 px-3',
+            )}>
+            {busy ? <Loader2 className="size-4 animate-spin" /> : compact ? <Plus className="size-4" /> : 'Ekle'}
+          </button>
+        </>
+      )}
     </form>
   );
 }

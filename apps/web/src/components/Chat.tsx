@@ -2,10 +2,13 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type UIEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDown, ArrowUp, Check, CheckCircle2, AlertTriangle, Copy, Loader2, WifiOff } from 'lucide-react';
+import { mergeTranscriptIntoInput, type TranscribeContext } from '@derinchat/core';
 import { cx, dayLabel, sameDay, timeOf } from '../lib/format';
 import type { MsgMeta } from '../lib/types';
+import { useVoiceRecorder } from '../lib/voice';
 import { Avatar, Skeleton, SkeletonLines } from './ui';
 import { Markdown } from './Markdown';
+import { VoiceButton, VoiceRecordingBar } from './VoiceRecorder';
 import { useApp } from '../state/app';
 
 export interface ChatMsg { id: string; authorId: string | null; name: string; color?: string; ai: boolean; mine: boolean; content: string; meta: MsgMeta; created_at: string }
@@ -298,15 +301,31 @@ export function OfflineBanner() {
 }
 
 /** Mesaj kutusu: Enter gönderir, Shift+Enter alt satır; isteğe bağlı @etiket önerisi */
-export function Composer({ onSend, placeholder, mentions, disabled, autoFocus }: {
-  onSend: (text: string) => Promise<boolean | void> | boolean | void; placeholder: string; mentions?: { key: string; label: string; ai?: boolean; color?: string }[]; disabled?: boolean; autoFocus?: boolean;
+export function Composer({ onSend, placeholder, mentions, disabled, autoFocus, voiceContext = 'ai_chat' }: {
+  onSend: (text: string) => Promise<boolean | void> | boolean | void; placeholder: string; mentions?: { key: string; label: string; ai?: boolean; color?: string }[]; disabled?: boolean; autoFocus?: boolean; voiceContext?: TranscribeContext;
 }) {
+  const { aiStatus } = useApp();
+  const aiOffline = Boolean(aiStatus && !aiStatus.online);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [sel, setSel] = useState(0);
   const [dismissedQuery, setDismissedQuery] = useState<string | null>(null);
   const ta = useRef<HTMLTextAreaElement>(null);
   const listboxId = useId();
+  const voice = useVoiceRecorder({
+    context: voiceContext,
+    disabled: busy || disabled,
+    onResult: transcript => {
+      setText(prev => mergeTranscriptIntoInput(prev, transcript, 8000));
+    },
+  });
+  const prevVoiceStateRef = useRef(voice.state);
+  useEffect(() => {
+    if (prevVoiceStateRef.current !== 'idle' && voice.state === 'idle') {
+      requestAnimationFrame(() => ta.current?.focus());
+    }
+    prevVoiceStateRef.current = voice.state;
+  }, [voice.state]);
   useEffect(() => { const t = ta.current; if (!t) return; t.style.height = 'auto'; t.style.height = `${Math.min(t.scrollHeight, 200)}px`; }, [text]);
 
   const query = useMemo(() => {
@@ -344,7 +363,7 @@ export function Composer({ onSend, placeholder, mentions, disabled, autoFocus }:
   return (
     <div className="shrink-0 px-3 pb-3 pt-1 md:px-6" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
       <div className="relative mx-auto max-w-3xl">
-        {options.length > 0 && (
+        {options.length > 0 && voice.state === 'idle' && (
           <div id={listboxId} role="listbox" aria-label="Etiket önerileri"
             className="dc-pop shadow-float absolute bottom-full mb-2 w-80 max-w-full overflow-hidden rounded-xl border border-line bg-surface py-1">
             {options.map((o, i) => (
@@ -359,35 +378,56 @@ export function Composer({ onSend, placeholder, mentions, disabled, autoFocus }:
           </div>
         )}
         <div className="flex items-end gap-2 rounded-2xl border border-line bg-surface p-2 shadow-card transition-[border-color,box-shadow] duration-150 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15">
-          <textarea ref={ta} rows={1} value={text} onChange={e => setText(e.target.value)} placeholder={placeholder} autoFocus={autoFocus} maxLength={8000}
-            aria-label="Mesaj"
-            {...(hasMentions ? {
-              role: 'combobox',
-              'aria-multiline': true,
-              'aria-autocomplete': 'list' as const,
-              'aria-haspopup': 'listbox' as const,
-              'aria-expanded': options.length > 0,
-              'aria-controls': options.length > 0 ? listboxId : undefined,
-              'aria-activedescendant': options.length > 0 ? `${listboxId}-opt-${safeSel}` : undefined,
-            } : {})}
-            onKeyDown={e => {
-              if (options.length) {
-                if (e.key === 'Escape') { e.preventDefault(); setDismissedQuery(query); return; }
-                if (e.key === 'ArrowDown') { e.preventDefault(); setSel(s => (s + 1) % options.length); return; }
-                if (e.key === 'ArrowUp') { e.preventDefault(); setSel(s => (s - 1 + options.length) % options.length); return; }
-                if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); pick(options[safeSel]!.key); return; }
-              }
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }
-            }}
-            className="max-h-[200px] flex-1 resize-none bg-transparent px-2 py-1.5 text-[15px] outline-none placeholder:text-muted/70" />
-          <button type="button" onClick={send} disabled={!text.trim() || busy || disabled} aria-label="Gönder" aria-busy={busy}
-            className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-solid text-white transition-[background-color,transform,opacity] duration-150 hover:bg-brand-solid-hover active:scale-[0.95] disabled:pointer-events-none disabled:opacity-40 sm:size-9">
-            {busy ? <Loader2 className="size-[18px] animate-spin" /> : <ArrowUp className="size-[18px]" />}
-          </button>
+          {voice.state !== 'idle' ? (
+            <div className="flex min-h-[44px] min-w-0 flex-1 items-center px-1">
+              <VoiceRecordingBar
+                state={voice.state}
+                elapsedMs={voice.elapsedMs}
+                levels={voice.levels}
+                onStop={voice.stop}
+                onCancel={voice.cancel}
+              />
+            </div>
+          ) : (
+            <>
+              <textarea ref={ta} rows={1} value={text} onChange={e => setText(e.target.value)} placeholder={placeholder} autoFocus={autoFocus} maxLength={8000}
+                aria-label="Mesaj"
+                {...(hasMentions ? {
+                  role: 'combobox',
+                  'aria-multiline': true,
+                  'aria-autocomplete': 'list' as const,
+                  'aria-haspopup': 'listbox' as const,
+                  'aria-expanded': options.length > 0,
+                  'aria-controls': options.length > 0 ? listboxId : undefined,
+                  'aria-activedescendant': options.length > 0 ? `${listboxId}-opt-${safeSel}` : undefined,
+                } : {})}
+                onKeyDown={e => {
+                  if (options.length) {
+                    if (e.key === 'Escape') { e.preventDefault(); setDismissedQuery(query); return; }
+                    if (e.key === 'ArrowDown') { e.preventDefault(); setSel(s => (s + 1) % options.length); return; }
+                    if (e.key === 'ArrowUp') { e.preventDefault(); setSel(s => (s - 1 + options.length) % options.length); return; }
+                    if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); pick(options[safeSel]!.key); return; }
+                  }
+                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }
+                }}
+                className="max-h-[200px] flex-1 resize-none bg-transparent px-2 py-1.5 text-[15px] outline-none placeholder:text-muted/70" />
+              <VoiceButton
+                state={voice.state}
+                supported={voice.supported}
+                disabled={busy || disabled}
+                aiOffline={aiOffline}
+                onStart={voice.start}
+              />
+              <button type="button" onClick={send} disabled={!text.trim() || busy || disabled} aria-label="Gönder" aria-busy={busy}
+                className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-solid text-white transition-[background-color,transform,opacity] duration-150 hover:bg-brand-solid-hover active:scale-[0.95] disabled:pointer-events-none disabled:opacity-40 sm:size-9">
+                {busy ? <Loader2 className="size-[18px] animate-spin" /> : <ArrowUp className="size-[18px]" />}
+              </button>
+            </>
+          )}
         </div>
         <div className={cx('mt-1.5 items-center px-1', showCounter ? 'flex justify-between gap-2' : 'hidden md:block')}>
           <p className={cx('hidden text-[11px] text-muted md:block', !showCounter && 'text-center')}>
-            Enter gönderir · Shift + Enter alt satır{mentions?.length ? ' · @etiket' : ''}
+            Enter gönderir · Shift + Enter alt satır{mentions?.length ? ' · @etiket' : ''}{voice.supported ? ' · Sesle yaz' : ''}
           </p>
           {showCounter && (
             <span className={cx('ml-auto text-[11px] tabular-nums', text.length >= 7600 ? 'text-warn' : 'text-muted')}>

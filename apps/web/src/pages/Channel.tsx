@@ -105,7 +105,7 @@ export function ChannelPage() {
             </div>
           } />
       )}
-      <Composer onSend={send} placeholder={`#${channel.name} kanalına yaz · AI için @derinai`} mentions={mentions} autoFocus />
+      <Composer onSend={send} placeholder={`#${channel.name} kanalına yaz · AI için @derinai`} mentions={mentions} voiceContext="channel" autoFocus />
       <Modal open={membersOpen} onClose={() => setMembersOpen(false)} title={`#${channel.name} üyeleri (${members.length})`}>
         <div className="space-y-1">
           {members.map(m => {
