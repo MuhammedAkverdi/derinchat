@@ -1,5 +1,6 @@
 // Mobil uygulama durumu: web'deki AppProvider'ın sade karşılığı (aynı tablolar, aynı kurallar)
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 import type { Session } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '@derinchat/core';
 import { errText, supabase } from '../lib/supabase';
@@ -21,6 +22,8 @@ interface State {
   members: Member[]; profiles: Record<string, Profile>; channels: Channel[]; conversations: Conversation[];
   todos: Todo[]; authors: Record<string, string>; aiStatus: AiStatus | null;
   unread: Record<string, number>;
+  patchTodoLocal: (id: string, patch: Partial<Todo>) => void;
+  removeTodoLocal: (id: string) => void;
   reloadTeam: () => Promise<void>; reloadTodos: () => Promise<void>; reloadConversations: () => Promise<void>; refreshAi: () => Promise<void>; on: (table: string, cb: Listener) => () => void;
   markChannelRead: (channelId: string | null) => void;
   signOut: () => Promise<void>;
@@ -96,12 +99,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const reloadTodos = useCallback(async () => {
     if (!team) return;
-    const [{ data: ts }, { data: as }] = await Promise.all([
-      supabase.from('todos').select('*').eq('team_id', team.id).order('created_at', { ascending: false }).limit(500),
-      supabase.from('todo_authors').select('*').eq('team_id', team.id),
-    ]);
-    setTodos(ts ?? []);
-    setAuthors(Object.fromEntries((as ?? []).map((a: any) => [a.todo_id, a.user_id])));
+    try {
+      const [{ data: ts, error: tsErr }, { data: as, error: asErr }] = await Promise.all([
+        supabase.from('todos').select('*').eq('team_id', team.id).order('created_at', { ascending: false }).limit(500),
+        supabase.from('todo_authors').select('*').eq('team_id', team.id),
+      ]);
+      if (tsErr || !ts) return;
+      setTodos(ts);
+      if (!asErr && as) {
+        setAuthors(Object.fromEntries(as.map((a: any) => [a.todo_id, a.user_id])));
+      }
+    } catch {
+      // Ağ hatasında mevcut listeyi koru
+    }
   }, [team]);
 
   const reloadConversations = useCallback(async () => {
@@ -178,6 +188,40 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => { loadUnread(); }, [loadUnread]);
   useEffect(() => { if (!team) return; const t = setInterval(refreshAi, 30_000); return () => clearInterval(t); }, [team, refreshAi]);
 
+  const resyncSeqAtRef = useRef(0);
+  const triggerResyncRef = useRef<() => void>(() => {});
+
+  const patchTodoLocal = useCallback((id: string, patch: Partial<Todo>) => {
+    setTodos(list => list.map(t => (t.id === id ? { ...t, ...patch } : t)));
+  }, []);
+
+  const removeTodoLocal = useCallback((id: string) => {
+    setTodos(list => list.filter(t => t.id !== id));
+  }, []);
+
+  useEffect(() => {
+    triggerResyncRef.current = () => {
+      if (!uid) return;
+      const now = Date.now();
+      if (now - resyncSeqAtRef.current < 5000) return;
+      resyncSeqAtRef.current = now;
+      void reloadTeam();
+      if (team) {
+        void reloadTodos();
+        void reloadConversations();
+        void refreshAi();
+        void loadUnread();
+      }
+    };
+  }, [uid, team, reloadTeam, reloadTodos, reloadConversations, refreshAi, loadUnread]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active') triggerResyncRef.current();
+    });
+    return () => sub.remove();
+  }, []);
+
   useOnlineReconnect(() => {
     void reloadTeam();
     if (uid) void registerPushToken(uid);
@@ -215,7 +259,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'ai_messages', filter: `user_id=eq.${uid}` }, p => emit('ai_messages')(p))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'ai_jobs', filter: `requested_by=eq.${uid}` }, p => emit('ai_jobs')(p))
-      .subscribe();
+      .subscribe(status => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          triggerResyncRef.current();
+        }
+      });
     return () => { supabase.removeChannel(ch); };
   }, [team, uid, reloadTeam, reloadConversations]);
 
@@ -283,7 +331,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const value = useMemo(() => ({ ready, session, me, team, role, isAppAdmin, members, profiles, channels, conversations, todos, authors, aiStatus, unread, reloadTeam, reloadTodos, reloadConversations, refreshAi, on, markChannelRead, signOut, deleteAccount }),
-    [ready, session, me, team, role, isAppAdmin, members, profiles, channels, conversations, todos, authors, aiStatus, unread, reloadTeam, reloadTodos, reloadConversations, refreshAi, on, markChannelRead, signOut, deleteAccount]);
+  const value = useMemo(() => ({ ready, session, me, team, role, isAppAdmin, members, profiles, channels, conversations, todos, authors, aiStatus, unread, patchTodoLocal, removeTodoLocal, reloadTeam, reloadTodos, reloadConversations, refreshAi, on, markChannelRead, signOut, deleteAccount }),
+    [ready, session, me, team, role, isAppAdmin, members, profiles, channels, conversations, todos, authors, aiStatus, unread, patchTodoLocal, removeTodoLocal, reloadTeam, reloadTodos, reloadConversations, refreshAi, on, markChannelRead, signOut, deleteAccount]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

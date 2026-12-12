@@ -1,6 +1,7 @@
 // Mobil uygulama için geri bildirim gönderme, görsel seçimi, listeleme, imzalı URL alma ve admin işlemleri.
 import { Appearance, Platform } from 'react-native';
 import Constants from 'expo-constants';
+import { File } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import {
   FEEDBACK_BUCKET,
@@ -147,7 +148,16 @@ export async function submitMobileFeedback(input: {
 
   try {
     for (const { img, mime } of validatedImages) {
-      const ab = await (await fetch(img.uri)).arrayBuffer();
+      let ab: ArrayBuffer;
+      if (Platform.OS === 'web') {
+        ab = await (await fetch(img.uri)).arrayBuffer();
+      } else {
+        try {
+          ab = await new File(img.uri).arrayBuffer();
+        } catch {
+          ab = await (await fetch(img.uri)).arrayBuffer();
+        }
+      }
       if (ab.byteLength <= 0) {
         throw new Error('Görsel dosyası boş veya okunamıyor.');
       }

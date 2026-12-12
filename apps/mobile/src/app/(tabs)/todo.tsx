@@ -31,7 +31,7 @@ function isValidYmd(ymd: string): boolean {
 
 export default function TodoScreen() {
   const c = useColors();
-  const { todos, authors, session, role, profiles, members, team, aiStatus, reloadTodos } = useApp();
+  const { todos, authors, session, role, profiles, members, team, aiStatus, patchTodoLocal, removeTodoLocal, reloadTodos } = useApp();
   const aiOffline = Boolean(aiStatus && !aiStatus.online);
   const uid = session?.user.id;
   const { id: highlightId } = useLocalSearchParams<{ id?: string }>();
@@ -41,6 +41,8 @@ export default function TodoScreen() {
   const [text, setText] = useState('');
   const [adding, setAdding] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [justTickedId, setJustTickedId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [editingTodo, setEditingTodo] = useState<Todo | null>(null);
   const [editText, setEditText] = useState('');
@@ -48,6 +50,14 @@ export default function TodoScreen() {
   const [editAssignee, setEditAssignee] = useState<string | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
   const addInputRef = useRef<TextInputInstance>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
   const voice = useMobileVoiceRecorder({
     context: 'todo',
     disabled: adding,
@@ -102,10 +112,12 @@ export default function TodoScreen() {
     setAdding(true);
     try {
       const { error } = await supabase.rpc('add_todo', { t: team.id, todo_text: trimmed });
-      if (error) Alert.alert('Hata', errText(error));
-      else {
+      if (error) {
+        Alert.alert('Hata', errText(error));
+      } else {
         setText('');
         hapticLight();
+        await reloadTodos();
       }
     } finally {
       setAdding(false);
@@ -113,22 +125,69 @@ export default function TodoScreen() {
   }
 
   async function toggle(t: Todo) {
-    if (togglingId === t.id) return;
+    if (togglingId === t.id || deletingId === t.id) return;
+    const nextDone = !t.done;
     setTogglingId(t.id);
+    if (nextDone) {
+      setJustTickedId(t.id);
+      hapticSuccess();
+    } else {
+      hapticLight();
+    }
     try {
-      const { error } = await supabase.from('todos').update({ done: !t.done }).eq('id', t.id);
-      if (error) Alert.alert('Hata', errText(error));
-      else if (!t.done) hapticSuccess();
-      else hapticLight();
+      const { data, error } = await supabase
+        .from('todos')
+        .update({ done: nextDone })
+        .eq('id', t.id)
+        .select('id')
+        .maybeSingle();
+      if (error || !data) {
+        setJustTickedId(prev => (prev === t.id ? null : prev));
+        Alert.alert('Hata', error ? errText(error) : 'Bu görev güncellenemedi.');
+        await reloadTodos();
+        return;
+      }
+      if (nextDone) {
+        await new Promise<void>(resolve => {
+          setTimeout(resolve, 220);
+        });
+        if (!mountedRef.current) return;
+        setJustTickedId(prev => (prev === t.id ? null : prev));
+      }
+      patchTodoLocal(t.id, { done: nextDone });
+      void reloadTodos();
     } finally {
-      setTogglingId(prev => (prev === t.id ? null : prev));
+      if (mountedRef.current) {
+        setTogglingId(prev => (prev === t.id ? null : prev));
+      }
     }
   }
 
   function remove(t: Todo) {
-    Alert.alert('Todo silinsin mi?', t.text, [{ text: 'Vazgeç', style: 'cancel' }, {
-      text: 'Sil', style: 'destructive', onPress: async () => { const { error } = await supabase.from('todos').delete().eq('id', t.id); if (error) Alert.alert('Hata', errText(error)); },
-    }]);
+    if (deletingId === t.id) return;
+    Alert.alert('Todo silinsin mi?', t.text, [
+      { text: 'Vazgeç', style: 'cancel' },
+      {
+        text: 'Sil',
+        style: 'destructive',
+        onPress: async () => {
+          setDeletingId(t.id);
+          removeTodoLocal(t.id);
+          try {
+            const { data, error } = await supabase.from('todos').delete().eq('id', t.id).select('id');
+            if (error || !data?.length) {
+              await reloadTodos();
+              Alert.alert('Hata', error ? errText(error) : 'Bu görev silinemedi (yalnızca ekleyen kişi silebilir).');
+              return;
+            }
+            hapticLight();
+            await reloadTodos();
+          } finally {
+            setDeletingId(prev => (prev === t.id ? null : prev));
+          }
+        },
+      },
+    ]);
   }
 
   function openEdit(t: Todo) {
@@ -175,9 +234,9 @@ export default function TodoScreen() {
 
     setSavingEdit(true);
     try {
-      const { error } = await supabase.from('todos').update(patch).eq('id', editingTodo.id);
-      if (error) {
-        Alert.alert('Hata', errText(error));
+      const { data, error } = await supabase.from('todos').update(patch).eq('id', editingTodo.id).select('id').maybeSingle();
+      if (error || !data) {
+        Alert.alert('Hata', error ? errText(error) : 'Bu görev güncellenemedi.');
         return;
       }
       await reloadTodos();
@@ -384,25 +443,37 @@ export default function TodoScreen() {
           const due = !t.done ? dueLabel(t.due_date, today) : null;
           const focused = !!highlightId && t.id === highlightId;
           const toggling = togglingId === t.id;
+          const checked = t.done || justTickedId === t.id;
           return (
-            <Pressable onLongPress={() => mine && remove(t)} delayLongPress={400}
-              style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 12, borderRadius: 12, borderWidth: focused ? 2 : 1, borderColor: focused ? c.brand : c.border, backgroundColor: focused ? c.brandSoft : c.surface }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                paddingVertical: 8,
+                paddingHorizontal: 6,
+                borderRadius: 12,
+                borderWidth: focused ? 2 : 1,
+                borderColor: focused ? c.brand : c.border,
+                backgroundColor: focused ? c.brandSoft : c.surface,
+              }}
+            >
               <Pressable
                 onPress={() => (canToggle ? toggle(t) : Alert.alert('İşaretlenemez', 'Yalnızca ekleyen ya da atanan kişi işaretleyebilir.'))}
-                disabled={toggling}
+                disabled={toggling || deletingId === t.id}
                 accessibilityRole="checkbox"
-                accessibilityState={{ checked: t.done, disabled: !canToggle }}
+                accessibilityState={{ checked, disabled: !canToggle }}
                 accessibilityLabel={t.done ? 'Tamamlanmadı olarak işaretle' : 'Tamamlandı'}
-                style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10, marginVertical: -9 }}
+                style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
               >
                 <View style={{
                   width: 22, height: 22, borderRadius: 7, borderWidth: 2,
-                  borderColor: t.done ? c.okSolid : c.border,
-                  backgroundColor: t.done ? c.okSolid : 'transparent',
+                  borderColor: checked ? c.okSolid : c.border,
+                  backgroundColor: checked ? c.okSolid : 'transparent',
                   alignItems: 'center', justifyContent: 'center',
                   opacity: canToggle && !toggling ? 1 : 0.5,
                 }}>
-                  {t.done && <Ionicons name="checkmark" size={15} color="#fff" />}
+                  {checked && <Ionicons name="checkmark" size={15} color="#fff" />}
                 </View>
               </Pressable>
               <Pressable
@@ -412,9 +483,9 @@ export default function TodoScreen() {
                 delayLongPress={400}
                 accessibilityRole={canOpenSheet ? 'button' : undefined}
                 accessibilityLabel={canOpenSheet ? 'Görevi düzenle' : undefined}
-                style={{ flex: 1, gap: 4 }}
+                style={{ flex: 1, paddingHorizontal: 4, paddingVertical: 4, gap: 4 }}
               >
-                <Text style={{ color: t.done ? c.muted : c.text, fontSize: 15, lineHeight: 21, textDecorationLine: t.done ? 'line-through' : 'none' }}>{t.text}</Text>
+                <Text style={{ color: checked ? c.muted : c.text, fontSize: 15, lineHeight: 21, textDecorationLine: checked ? 'line-through' : 'none' }}>{t.text}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                   <Text style={{ color: c.muted, fontSize: 12 }}>
                     {(role === 'captain' || mine) && author ? (mine ? 'Sen' : author.display_name) : 'Takım'}
@@ -447,7 +518,7 @@ export default function TodoScreen() {
                   onPress={() => openEdit(t)}
                   accessibilityRole="button"
                   accessibilityLabel="Görev seçenekleri"
-                  style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginRight: mine ? 0 : -10, marginVertical: -9 }}
+                  style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
                 >
                   <Ionicons name="ellipsis-horizontal" size={18} color={c.muted} />
                 </Pressable>
@@ -455,14 +526,15 @@ export default function TodoScreen() {
               {mine && (
                 <Pressable
                   onPress={() => remove(t)}
+                  disabled={deletingId === t.id}
                   accessibilityRole="button"
                   accessibilityLabel="Sil"
-                  style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10, marginVertical: -9 }}
+                  style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: deletingId === t.id ? 0.45 : 1 }}
                 >
                   <Ionicons name="trash-outline" size={18} color={c.muted} />
                 </Pressable>
               )}
-            </Pressable>
+            </View>
           );
         }}
       />

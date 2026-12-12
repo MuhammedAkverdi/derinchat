@@ -1,6 +1,6 @@
 // Tek DerinAI sohbeti ("yeni" = ilk mesajla oluşturulur)
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, AppState, Pressable, ScrollView, Text, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase, errText } from '../../lib/supabase';
@@ -103,6 +103,15 @@ export default function Sohbet() {
     const timer = setInterval(() => { void load(); }, 3000);
     return () => clearInterval(timer);
   }, [pending, convId, load]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active' && activeConvIdRef.current) {
+        void load();
+      }
+    });
+    return () => sub.remove();
+  }, [load]);
 
   async function send(text: string) {
     if (!team || !uid || sendLockRef.current) return false;

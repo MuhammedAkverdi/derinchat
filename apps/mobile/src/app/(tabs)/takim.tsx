@@ -1,6 +1,6 @@
 // Takım sohbeti: kanal seçici + okunmamış rozet + yeni kanal + mesajlar; @derinai ile AI çağrılır
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, AppState, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -35,15 +35,43 @@ export default function Takim() {
   const tmpSeqRef = useRef(0);
   const isFocusedRef = useRef(false);
 
+  const fgSeqRef = useRef(0);
+
   useFocusEffect(
     useCallback(() => {
+      let focused = true;
       isFocusedRef.current = true;
       if (channel?.id) markChannelRead(channel.id);
+      const sub = AppState.addEventListener('change', state => {
+        if (state !== 'active' || !channel?.id) return;
+        const channelId = channel.id;
+        const seq = ++fgSeqRef.current;
+        void Promise.all([
+          supabase.from('channel_messages').select('*').eq('channel_id', channelId).order('created_at', { ascending: false }).limit(200),
+          supabase.from('ai_jobs').select('id').eq('channel_id', channelId).in('status', ['queued', 'running']),
+        ]).then(([{ data: latest, error: msgErr }, { data: jobs }]) => {
+          if (!focused || seq !== fgSeqRef.current) return;
+          if (!msgErr && latest) {
+            const ordered = [...latest].reverse();
+            setMsgs(l => {
+              const prevList = l ?? [];
+              const pendingTmp = prevList.filter(
+                x => String(x.id).startsWith('tmp-') && !ordered.some(m => m.user_id === uid && m.content === x.content),
+              );
+              return [...ordered, ...pendingTmp];
+            });
+          }
+          setPending(Boolean(jobs?.length));
+          markChannelRead(channelId);
+        }).catch(() => {});
+      });
       return () => {
+        focused = false;
         isFocusedRef.current = false;
         markChannelRead(null);
+        sub.remove();
       };
-    }, [channel?.id, markChannelRead]),
+    }, [channel?.id, markChannelRead, uid]),
   );
 
   useEffect(() => {
