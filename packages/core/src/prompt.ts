@@ -29,6 +29,7 @@ Görevlerin:
 
 "Çekirdek hafıza" ve "İlgili notlar" senin uzun süreli hafızandır; ona güvenerek konuş, bilmediğin şeyi uydurma.
 Takım sohbetinde @derinai ile çağrıldıysan sadece seni çağıran mesaja cevap ver; konuşmanın geri kalanı bağlamdır.
+Bağlamdaki "KAPTAN:" bilgisi canlı veritabanından gelir ve takımın GÜNCEL kaptanıdır; hafıza notları, eski sohbetler veya özetler farklı bir kaptan söylüyorsa onları eski/geçersiz say, güncel kaptan olarak yalnızca "KAPTAN:" bilgisini kullan. Kaptan bilgisi yoksa uydurma. Kaptanlık devrinden sonra eski kaptan artık sıradan üyedir.
 
 Cevabını YALNIZCA tek bir geçerli JSON nesnesi olarak ver, başka hiçbir şey yazma:
 {"reply": "...", "todos": [{"text": "...", "quote": "..."}], "memory": [{"op": "add", "kind": "fact", "title": "...", "body": "...", "tags": [], "links": [], "aliases": [], "review_at": null}], "title": null}`;
@@ -268,7 +269,9 @@ function formatTeamMembers(members: string[] | null | undefined, boundary: strin
 export function contextBlock(job: ClaimedJob, budget = DEFAULT_CONTEXT_BUDGET): string {
   const totalBudget = Math.max(0, Math.floor(budget));
   const boundary = getBoundary(job);
-  const teamLine = `TAKIM: ${escapeBoundary(job.team?.name ?? '', boundary)}${formatTeamMembers(job.team?.members, boundary)}`;
+  const captainName = job.team?.captain ? escapeBoundary(job.team.captain, boundary) : '';
+  const captainSuffix = captainName ? ` · KAPTAN: ${captainName}` : '';
+  const teamLine = `TAKIM: ${escapeBoundary(job.team?.name ?? '', boundary)}${formatTeamMembers(job.team?.members, boundary)}${captainSuffix}`;
   const todayLine = `BUGÜN: ${new Date().toLocaleDateString('tr-TR', {
     timeZone: 'Europe/Istanbul',
     weekday: 'long',

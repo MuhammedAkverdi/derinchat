@@ -504,6 +504,13 @@ test('eval 31: TAKIM üye listesi en fazla 30 kişi ve ~600 karakter ile sınır
   assert.ok(teamLineLong.length <= 660, `teamLineLong.length=${teamLineLong.length}`);
 });
 
+test('eval 31b: TAKIM satırı güncel kaptanı taşır ve kaptan yoksa satır değişmez', () => {
+  const withCaptain = contextBlock(makeJob({ team: { id: 't', name: 'Ekip', members: ['Ali', 'Veli'], captain: 'Veli' } }));
+  assert.ok(withCaptain.split('\n')[0].includes('KAPTAN: Veli'), withCaptain.split('\n')[0]);
+  const noCaptain = contextBlock(makeJob({ team: { id: 't', name: 'Ekip', members: ['Ali', 'Veli'] } }));
+  assert.ok(!noCaptain.split('\n')[0].includes('KAPTAN'));
+  assert.ok(buildPrompt(makeJob({ team: { id: 't', name: 'Ekip', members: ['Ali'], captain: 'Ali' } })).system.includes('GÜNCEL kaptan'));
+});
 test('eval 32: job.message = null as any hiçbir prompt üreticisini çökertmez', () => {
   const nullJob = makeJob({ job: { id: 'null-msg-1', kind: 'ai_chat', attempt: 1 }, message: null as unknown as string });
   const ctx = contextBlock(nullJob);
