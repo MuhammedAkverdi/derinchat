@@ -18,6 +18,7 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { mergeTranscriptIntoInput, type TranscribeContext } from '@derinchat/core';
 import { dayLabel, sameDay, timeOf, useColors } from '../lib/theme';
+import { hapticLight, hapticWarning } from '../lib/haptics';
 import { useMobileVoiceRecorder } from '../lib/voice';
 import { useApp } from '../state/app';
 import { Avatar, Skeleton } from './ui';
@@ -73,6 +74,7 @@ export function ChatView({
   async function send() {
     const v = text.trim();
     if (!v || busy) return;
+    hapticLight();
     setBusy(true);
     setText('');
     try {
@@ -233,8 +235,8 @@ export function ChatView({
             <VoiceBar
               state={voice.state}
               elapsedMs={voice.elapsedMs}
-              onStop={() => { void voice.stop(); }}
-              onCancel={voice.cancel}
+              onStop={() => { hapticLight(); void voice.stop(); }}
+              onCancel={() => { hapticWarning(); voice.cancel(); }}
             />
           </View>
         ) : (
@@ -276,7 +278,7 @@ export function ChatView({
               state={voice.state}
               disabled={busy}
               aiOffline={aiOffline}
-              onStart={() => { void voice.start(); }}
+              onStart={() => { hapticLight(); void voice.start(); }}
             />
             <Pressable
               onPress={send}

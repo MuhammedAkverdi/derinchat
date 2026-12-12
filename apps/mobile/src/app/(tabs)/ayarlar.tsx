@@ -1,12 +1,14 @@
 // Ayarlar (mobil): profil, görünüm, takım yönetimi, AI durumu, destek ve hesap işlemleri.
-import { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Share, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Alert, AppState, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase, errText } from '../../lib/supabase';
 import { useApp } from '../../state/app';
 import { useColors, useThemePref, type ThemePref } from '../../lib/theme';
+import { hapticLight, hapticSuccess } from '../../lib/haptics';
+import { enableNotificationsOrOpenSettings, getPushPermissionState, registerPushToken, type PushPermState } from '../../lib/notifications';
 import { AVATAR_COLORS, Avatar, Badge, Button, Card, Input } from '../../components/ui';
 
 const WEB_URL = 'https://derinchat.vercel.app';
@@ -31,6 +33,34 @@ export default function Ayarlar() {
   const [delConfirm, setDelConfirm] = useState('');
   const [delBusy, setDelBusy] = useState(false);
   const [delErr, setDelErr] = useState('');
+  const [pushPerm, setPushPerm] = useState<PushPermState>('undetermined');
+
+  const refreshPushPerm = useCallback(async (isActive?: () => boolean) => {
+    try {
+      const next = await getPushPermissionState();
+      if (!isActive || isActive()) setPushPerm(next);
+      if (next === 'granted' && session?.user.id) {
+        void registerPushToken(session.user.id);
+      }
+    } catch {
+      // İzin durumu okunamazsa sessizce atla
+    }
+  }, [session?.user.id]);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      const isActive = () => active;
+      void refreshPushPerm(isActive);
+      const sub = AppState.addEventListener('change', (state) => {
+        if (state === 'active') void refreshPushPerm(isActive);
+      });
+      return () => {
+        active = false;
+        sub.remove();
+      };
+    }, [refreshPushPerm]),
+  );
 
   useEffect(() => {
     setName(me?.display_name ?? '');
@@ -55,6 +85,7 @@ export default function Ayarlar() {
       if (error) Alert.alert('Hata', errText(error));
       else {
         await reloadTeam();
+        hapticSuccess();
         Alert.alert('Kaydedildi');
       }
     } finally {
@@ -71,6 +102,7 @@ export default function Ayarlar() {
       if (error) Alert.alert('Hata', errText(error));
       else {
         await reloadTeam();
+        hapticSuccess();
         Alert.alert('Kaydedildi', 'Takım adı güncellendi.');
       }
     } finally {
@@ -310,7 +342,7 @@ export default function Ayarlar() {
                 return (
                   <Pressable
                     key={opt.key}
-                    onPress={() => setPref(opt.key)}
+                    onPress={() => { hapticLight(); setPref(opt.key); }}
                     accessibilityRole="button"
                     accessibilityLabel={opt.label}
                     accessibilityState={{ selected }}
@@ -440,6 +472,46 @@ export default function Ayarlar() {
             </View>
             <Text style={label}>{aiStatus?.online ? 'Çevrimiçi · Vertex AI (7/24)' : "Bağlı değil: kaptanın web Ayarlar → Bağlayıcılar bölümünden Vertex AI bağlaması gerekir."}</Text>
             <Text style={label}>AI bağlayıcıları web uygulamasındaki Ayarlar → Bağlayıcılar bölümünden yönetilir.</Text>
+          </Card>
+        </View>
+
+        <View style={{ gap: 6 }}>
+          <Text style={sectionLabel}>BİLDİRİMLER</Text>
+          <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
+            <Pressable
+              onPress={async () => {
+                hapticLight();
+                const next = await enableNotificationsOrOpenSettings(session?.user.id);
+                setPushPerm(next);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Anlık bildirim ayarları"
+              style={({ pressed }) => ({
+                minHeight: 52,
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+                backgroundColor: pressed ? c.surface2 : 'transparent',
+              })}
+            >
+              <Ionicons name="notifications-outline" size={20} color={c.muted} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={{ color: c.text, fontSize: 15, fontWeight: '600' }}>Anlık bildirimler</Text>
+                <Text style={{ color: c.muted, fontSize: 12.5 }}>
+                  {pushPerm === 'granted'
+                    ? 'DerinAI ve görev bildirimleri açık · Ayarlar için dokun'
+                    : pushPerm === 'unsupported'
+                      ? 'Yalnızca fiziksel cihazda desteklenir'
+                      : 'Kapalı · Dokunarak izin ver veya ayarları aç'}
+                </Text>
+              </View>
+              <Badge
+                tone={pushPerm === 'granted' ? 'ok' : pushPerm === 'unsupported' ? 'neutral' : 'warn'}
+                label={pushPerm === 'granted' ? 'Açık' : pushPerm === 'unsupported' ? 'Cihaz yok' : 'Kapalı'}
+              />
+            </Pressable>
           </Card>
         </View>
 

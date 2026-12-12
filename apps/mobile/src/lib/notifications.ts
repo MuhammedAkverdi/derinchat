@@ -1,5 +1,5 @@
 // Anlık bildirimler: izin, Expo push jetonu kaydı/silme ve deep link yönlendirmesi
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
@@ -133,6 +133,55 @@ function handleNotificationResponse(response: Notifications.NotificationResponse
 
   if (id) lastHandledNotificationId = id;
   router.push(route as never);
+}
+
+export type PushPermState = 'granted' | 'denied' | 'undetermined' | 'unsupported';
+
+function mapPermissionStatus(status: Notifications.PermissionStatus): PushPermState {
+  if (status === 'granted') return 'granted';
+  if (status === 'denied') return 'denied';
+  return 'undetermined';
+}
+
+/** Mevcut anlık bildirim izni durumunu döndürür. */
+export async function getPushPermissionState(): Promise<PushPermState> {
+  if (Platform.OS === 'web' || !Device.isDevice) return 'unsupported';
+  try {
+    const { status } = await Notifications.getPermissionsAsync();
+    return mapPermissionStatus(status);
+  } catch {
+    return 'undetermined';
+  }
+}
+
+/**
+ * Anlık bildirim izni ister; daha önce kalıcı olarak reddedildiyse sistem ayarlarını açar.
+ * İzin verildiğinde `userId` verilmişse push jetonunu kaydeder.
+ */
+export async function enableNotificationsOrOpenSettings(userId?: string): Promise<PushPermState> {
+  if (Platform.OS === 'web' || !Device.isDevice) return 'unsupported';
+  try {
+    const existing = await Notifications.getPermissionsAsync();
+    if (existing.status === 'granted') {
+      if (userId) await registerPushToken(userId);
+      await Linking.openSettings();
+      return 'granted';
+    }
+
+    if (existing.canAskAgain !== false) {
+      const req = await Notifications.requestPermissionsAsync();
+      if (req.status === 'granted') {
+        if (userId) await registerPushToken(userId);
+        return 'granted';
+      }
+      return req.status === 'denied' ? 'denied' : 'undetermined';
+    }
+
+    await Linking.openSettings();
+    return 'denied';
+  } catch {
+    return 'undetermined';
+  }
 }
 
 export function subscribeNotificationResponses(): () => void {

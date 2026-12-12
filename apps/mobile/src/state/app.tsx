@@ -4,6 +4,7 @@ import type { Session } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '@derinchat/core';
 import { errText, supabase } from '../lib/supabase';
 import { registerPushToken, unregisterPushToken } from '../lib/notifications';
+import { useOnlineReconnect } from '../components/OfflineBanner';
 
 export interface Profile { id: string; display_name: string; avatar_color: string }
 export interface Team { id: string; name: string; invite_code: string }
@@ -51,28 +52,46 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const uid = session?.user.id;
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => { setSession(data.session); if (!data.session) setReady(true); });
+    supabase.auth
+      .getSession()
+      .then(({ data }) => { setSession(data.session); if (!data.session) setReady(true); })
+      .catch(() => setReady(true));
     const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => data.subscription.unsubscribe();
   }, []);
 
   const reloadTeam = useCallback(async () => {
     if (!uid) return;
-    const { data: prof } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle();
-    setMe(prof);
-    const { data: mine } = await supabase.from('team_members').select('*').eq('user_id', uid).order('joined_at').limit(1);
-    const m = mine?.[0];
-    if (!m) { setTeam(null); setRole(null); setChannels([]); setMembers([]); setProfiles({}); setUnread({}); setReady(true); return; }
-    const [{ data: t }, { data: ms }, { data: chs }] = await Promise.all([
-      supabase.from('teams').select('*').eq('id', m.team_id).single(),
-      supabase.from('team_members').select('*').eq('team_id', m.team_id),
-      supabase.from('channels').select('*').eq('team_id', m.team_id).order('created_at'),
-    ]);
-    const ids = (ms ?? []).map((x: Member) => x.user_id);
-    const { data: ps } = await supabase.from('profiles').select('*').in('id', ids.length ? ids : [uid]);
-    setTeam(t); setRole(m.role); setMembers(ms ?? []); setChannels(chs ?? []);
-    setProfiles(Object.fromEntries((ps ?? []).map((p: Profile) => [p.id, p])));
-    setReady(true);
+    try {
+      const { data: prof, error: profErr } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle();
+      if (!profErr) setMe(prof);
+      const { data: mine, error: mineErr } = await supabase
+        .from('team_members')
+        .select('*')
+        .eq('user_id', uid)
+        .order('joined_at')
+        .limit(1);
+      // Ağ hatasında mevcut takım durumunu sıfırlama
+      if (mineErr) return;
+      const m = mine?.[0];
+      if (!m) { setTeam(null); setRole(null); setChannels([]); setMembers([]); setProfiles({}); setUnread({}); return; }
+      const [{ data: t, error: tErr }, { data: ms, error: msErr }, { data: chs, error: chsErr }] = await Promise.all([
+        supabase.from('teams').select('*').eq('id', m.team_id).single(),
+        supabase.from('team_members').select('*').eq('team_id', m.team_id),
+        supabase.from('channels').select('*').eq('team_id', m.team_id).order('created_at'),
+      ]);
+      if (tErr || msErr || chsErr || !t) return;
+      const ids = (ms ?? []).map((x: Member) => x.user_id);
+      const { data: ps, error: psErr } = await supabase.from('profiles').select('*').in('id', ids.length ? ids : [uid]);
+      setTeam(t); setRole(m.role); setMembers(ms ?? []); setChannels(chs ?? []);
+      if (!psErr && ps) {
+        setProfiles(Object.fromEntries(ps.map((p: Profile) => [p.id, p])));
+      }
+    } catch {
+      /* offline startup */
+    } finally {
+      setReady(true);
+    }
   }, [uid]);
 
   const reloadTodos = useCallback(async () => {
@@ -158,6 +177,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => { reloadTodos(); reloadConversations(); refreshAi(); }, [reloadTodos, reloadConversations, refreshAi]);
   useEffect(() => { loadUnread(); }, [loadUnread]);
   useEffect(() => { if (!team) return; const t = setInterval(refreshAi, 30_000); return () => clearInterval(t); }, [team, refreshAi]);
+
+  useOnlineReconnect(() => {
+    void reloadTeam();
+    if (uid) void registerPushToken(uid);
+    if (team) {
+      void reloadTodos();
+      void reloadConversations();
+      void refreshAi();
+      void loadUnread();
+    }
+  }, Boolean(session));
 
   useEffect(() => {
     if (!team || !uid) return;

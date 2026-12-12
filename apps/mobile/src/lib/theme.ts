@@ -56,6 +56,7 @@ interface ThemeContextValue {
   pref: ThemePref;
   setPref: (next: ThemePref) => void;
   dark: boolean;
+  hydrated: boolean;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -73,9 +74,11 @@ function readStoredThemePref(): ThemePref {
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const sysScheme = useColorScheme();
   const [pref, setPrefState] = useState<ThemePref>('system');
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     setPrefState(readStoredThemePref());
+    setHydrated(true);
   }, []);
 
   const setPref = useCallback((next: ThemePref) => {
@@ -91,7 +94,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const dark = pref === 'system' ? sysScheme === 'dark' : pref === 'dark';
 
-  const value = useMemo<ThemeContextValue>(() => ({ pref, setPref, dark }), [pref, setPref, dark]);
+  const value = useMemo<ThemeContextValue>(() => ({ pref, setPref, dark, hydrated }), [pref, setPref, dark, hydrated]);
 
   return createElement(ThemeContext.Provider, { value }, children);
 }
@@ -108,6 +111,11 @@ export const useIsDark = (): boolean => {
   const ctx = useContext(ThemeContext);
   const sysDark = useColorScheme() === 'dark';
   return ctx ? ctx.dark : sysDark;
+};
+
+export const useThemeHydrated = (): boolean => {
+  const ctx = useContext(ThemeContext);
+  return ctx ? ctx.hydrated : true;
 };
 
 export const useColors = (): Colors => (useIsDark() ? dark : light);

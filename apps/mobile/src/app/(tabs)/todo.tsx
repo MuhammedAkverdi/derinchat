@@ -7,6 +7,7 @@ import { mergeTranscriptIntoInput } from '@derinchat/core';
 import { supabase, errText } from '../../lib/supabase';
 import { useApp, type Todo } from '../../state/app';
 import { dueLabel, localDate, useColors } from '../../lib/theme';
+import { hapticLight, hapticSuccess } from '../../lib/haptics';
 import { useMobileVoiceRecorder } from '../../lib/voice';
 import { Avatar, Badge, Button, Empty, Input } from '../../components/ui';
 import { VoiceBar, VoiceMicButton } from '../../components/VoiceBar';
@@ -101,7 +102,10 @@ export default function TodoScreen() {
     try {
       const { error } = await supabase.rpc('add_todo', { t: team.id, todo_text: trimmed });
       if (error) Alert.alert('Hata', errText(error));
-      else setText('');
+      else {
+        setText('');
+        hapticLight();
+      }
     } finally {
       setAdding(false);
     }
@@ -113,6 +117,8 @@ export default function TodoScreen() {
     try {
       const { error } = await supabase.from('todos').update({ done: !t.done }).eq('id', t.id);
       if (error) Alert.alert('Hata', errText(error));
+      else if (!t.done) hapticSuccess();
+      else hapticLight();
     } finally {
       setTogglingId(prev => (prev === t.id ? null : prev));
     }
