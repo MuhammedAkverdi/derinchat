@@ -7,14 +7,17 @@ import { Ionicons } from '@expo/vector-icons';
 import { supabase, errText } from '../../lib/supabase';
 import { useApp } from '../../state/app';
 import { useColors } from '../../lib/theme';
-import { ChatView, type ChatMsg } from '../../components/ChatView';
+import { ChatView, type ChatMention, type ChatMsg } from '../../components/ChatView';
 import { Button, Empty, Input } from '../../components/ui';
 
 const CHANNEL_NAME_RE = /^[a-z0-9ğüşıöç-]{1,32}$/;
+const mentionHandle = (name: string) =>
+  name.toLocaleLowerCase('tr').replace(/\s+/g, '').replace(/[^\p{L}\p{N}_-]/gu, '');
+const HAS_DERINAI_MENTION_RE = /(^|[^\p{L}\p{N}_])@derinai([^\p{L}\p{N}_]|$)/iu;
 
 export default function Takim() {
   const c = useColors();
-  const { channels, team, role, session, profiles, on, aiStatus, unread, markChannelRead, reloadTeam } = useApp();
+  const { channels, team, role, session, members, profiles, on, aiStatus, unread, markChannelRead, reloadTeam } = useApp();
   const uid = session?.user.id;
   const { channel: paramChannelId } = useLocalSearchParams<{ channel?: string }>();
   const [chId, setChId] = useState<string | null>(paramChannelId ?? null);
@@ -47,6 +50,7 @@ export default function Takim() {
     if (!channel) return;
     let cancelled = false;
     setMsgs(null);
+    setPending(false);
     supabase.from('channel_messages').select('*').eq('channel_id', channel.id).order('created_at', { ascending: false }).limit(200)
       .then(({ data }) => { if (!cancelled) setMsgs((data ?? []).reverse()); });
     supabase.from('ai_jobs').select('id').eq('channel_id', channel.id).in('status', ['queued', 'running'])
@@ -80,6 +84,65 @@ export default function Takim() {
     return () => { a(); b(); };
   }, [on, channel, uid, markChannelRead]);
 
+  // Android arka plan / WebSocket gecikmesinde DerinAI yanıtının kaybolmaması için yalnızca pending iken yokla
+  useEffect(() => {
+    if (!pending || !channel?.id) return;
+    const channelId = channel.id;
+    let cancelled = false;
+    const tick = async () => {
+      try {
+        const [{ data: latest }, { data: jobs }] = await Promise.all([
+          supabase.from('channel_messages').select('*').eq('channel_id', channelId).order('created_at', { ascending: false }).limit(50),
+          supabase.from('ai_jobs').select('id').eq('channel_id', channelId).in('status', ['queued', 'running']),
+        ]);
+        if (cancelled) return;
+        if (latest?.length) {
+          const ordered = [...latest].reverse();
+          setMsgs(l => {
+            const list = l ?? [];
+            const seen = new Set(list.map(x => x.id));
+            const additions = ordered.filter(x => !seen.has(x.id));
+            if (!additions.length) return list;
+            const filtered = list.filter(
+              x => !(String(x.id).startsWith('tmp-') && additions.some(m => m.user_id === uid && m.content === x.content)),
+            );
+            return [...filtered, ...additions].sort(
+              (m1, m2) => new Date(m1.created_at).getTime() - new Date(m2.created_at).getTime(),
+            );
+          });
+        }
+        setPending(Boolean(jobs?.length));
+      } catch {
+        // Ağ hatasında bir sonraki aralıkta tekrar dene
+      }
+    };
+    const timer = setInterval(() => { void tick(); }, 3000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [pending, channel?.id, uid]);
+
+  const mentions: ChatMention[] = useMemo(() => {
+    const usedKeys = new Set<string>(['derinai']);
+    const out: ChatMention[] = [{ id: 'ai:derinai', key: 'derinai', label: 'DerinAI', ai: true }];
+    for (const m of members) {
+      if (m.user_id === uid) continue;
+      const p = profiles[m.user_id];
+      if (!p) continue;
+      const base = mentionHandle(p.display_name);
+      if (!base || usedKeys.has(base)) continue;
+      usedKeys.add(base);
+      out.push({
+        id: m.user_id,
+        key: base,
+        label: p.display_name,
+        color: p.avatar_color,
+      });
+    }
+    return out;
+  }, [members, profiles, uid]);
+
   const chat: ChatMsg[] = useMemo(() => (msgs ?? []).map(m => {
     const p = m.user_id ? profiles[m.user_id] : null;
     return {
@@ -107,6 +170,9 @@ export default function Takim() {
         setMsgs(l => (l ? l.filter(x => x.id !== tmpId) : []));
         Alert.alert('Hata', errText(error));
         return false;
+      }
+      if (HAS_DERINAI_MENTION_RE.test(text)) {
+        setPending(true);
       }
       return true;
     } catch (e) {
@@ -248,6 +314,7 @@ export default function Takim() {
         offline={aiStatus ? !aiStatus.online : false}
         hasTabBar={true}
         loading={msgs === null}
+        mentions={mentions}
         empty={<Empty icon="chatbubbles-outline" title={`#${channel.name}`} text="Takımınla burada yazış. DerinAI'dan yardım için mesajına @derinai yaz." />}
         voiceContext="channel"
       />

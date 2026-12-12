@@ -20,41 +20,62 @@ export default function Sohbet() {
   const { id, title } = useLocalSearchParams<{ id: string; title?: string }>();
   const { team, session, me, conversations, on, aiStatus, reloadConversations } = useApp();
   const uid = session?.user.id;
-  const convId = id === 'yeni' ? null : id;
-  const [msgs, setMsgs] = useState<any[] | null>(() => (convId ? null : []));
+  const routeConvId = id === 'yeni' ? null : id;
+  const [convId, setConvId] = useState<string | null>(routeConvId);
+  const [msgs, setMsgs] = useState<any[] | null>(() => (routeConvId ? null : []));
   const [pending, setPending] = useState(false);
   const [sendingSuggestion, setSendingSuggestion] = useState(false);
-  const prevConvIdRef = useRef<string | null>(convId);
-  const activeConvIdRef = useRef<string | null>(convId);
+  const prevRouteConvIdRef = useRef<string | null>(routeConvId);
+  const activeConvIdRef = useRef<string | null>(routeConvId);
+  const justCreatedConvRef = useRef<string | null>(null);
   const sendLockRef = useRef(false);
+  const loadSeqRef = useRef(0);
   const tmpSeqRef = useRef(0);
   const conv = conversations.find(x => x.id === convId);
 
   useEffect(() => {
-    activeConvIdRef.current = convId;
-    if (convId && prevConvIdRef.current && prevConvIdRef.current !== convId) {
-      setMsgs(null);
-    } else if (!convId) {
-      setMsgs([]);
-      setPending(false);
+    if (routeConvId !== prevRouteConvIdRef.current) {
+      prevRouteConvIdRef.current = routeConvId;
+      if (routeConvId && routeConvId === activeConvIdRef.current) {
+        justCreatedConvRef.current = null;
+        return;
+      }
+      activeConvIdRef.current = routeConvId;
+      setConvId(routeConvId);
+      if (routeConvId && justCreatedConvRef.current !== routeConvId) {
+        setMsgs(null);
+        setPending(false);
+      } else if (!routeConvId) {
+        setMsgs([]);
+        setPending(false);
+      }
     }
-    prevConvIdRef.current = convId;
-  }, [convId]);
+  }, [routeConvId]);
 
   const load = useCallback(async () => {
-    if (!convId) return;
+    const targetId = activeConvIdRef.current;
+    if (!targetId) return;
+    const seq = ++loadSeqRef.current;
     const [{ data }, { data: jobs }] = await Promise.all([
-      supabase.from('ai_messages').select('*').eq('conversation_id', convId).order('created_at').limit(300),
-      supabase.from('ai_jobs').select('id').eq('conversation_id', convId).in('status', ['queued', 'running']),
+      supabase.from('ai_messages').select('*').eq('conversation_id', targetId).order('created_at').limit(300),
+      supabase.from('ai_jobs').select('id').eq('conversation_id', targetId).in('status', ['queued', 'running']),
     ]);
-    setMsgs(data ?? []);
-    setPending(!!jobs?.length);
-  }, [convId]);
-  useEffect(() => { load(); }, [load]);
+    if (seq !== loadSeqRef.current || activeConvIdRef.current !== targetId) return;
+    if (data?.length || justCreatedConvRef.current !== targetId) {
+      setMsgs(data ?? []);
+    }
+    if (jobs?.length) {
+      setPending(true);
+    } else if (!sendLockRef.current) {
+      setPending(false);
+    }
+  }, []);
+  useEffect(() => { void load(); }, [convId, load]);
 
   useEffect(() => {
     const a = on('ai_messages', p => {
-      if (p.eventType !== 'INSERT' || p.new.conversation_id !== convId) return;
+      const targetId = activeConvIdRef.current;
+      if (p.eventType !== 'INSERT' || !targetId || p.new.conversation_id !== targetId) return;
       setMsgs(l => {
         const list = l ?? [];
         return list.some(x => x.id === p.new.id)
@@ -69,11 +90,19 @@ export default function Sohbet() {
       if (p.new.role === 'assistant') setPending(false);
     });
     const b = on('ai_jobs', p => {
-      if (p.new.conversation_id !== convId) return;
+      const targetId = activeConvIdRef.current;
+      if (!targetId || p.new.conversation_id !== targetId) return;
       setPending(p.new.status === 'queued' || p.new.status === 'running');
     });
     return () => { a(); b(); };
-  }, [on, convId]);
+  }, [on]);
+
+  // Android arka plan / WebSocket gecikmesinde DerinAI yanıtının kaybolmaması için yalnızca pending iken yokla
+  useEffect(() => {
+    if (!pending || !convId) return;
+    const timer = setInterval(() => { void load(); }, 3000);
+    return () => clearInterval(timer);
+  }, [pending, convId, load]);
 
   async function send(text: string) {
     if (!team || !uid || sendLockRef.current) return false;
@@ -89,6 +118,7 @@ export default function Sohbet() {
           return false;
         }
         cid = data.id;
+        justCreatedConvRef.current = cid;
         activeConvIdRef.current = cid;
       }
       tmpId = `tmp-${Date.now()}-${++tmpSeqRef.current}`;
@@ -100,7 +130,11 @@ export default function Sohbet() {
         return false;
       }
       setPending(true);
-      if (startedNew) { reloadConversations(); router.setParams({ id: cid! }); }
+      if (startedNew) {
+        setConvId(cid);
+        reloadConversations();
+        router.setParams({ id: cid! });
+      }
       return true;
     } catch (e) {
       if (tmpId) setMsgs(l => (l ? l.filter(x => x.id !== tmpId) : []));

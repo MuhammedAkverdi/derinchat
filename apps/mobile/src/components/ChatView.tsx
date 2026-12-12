@@ -1,5 +1,5 @@
 // Sohbet ekranı gövdesi: ters akan liste, gün ayracı, AI todo çipleri, yazıyor göstergesi, mesaj kutusu
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -25,6 +25,7 @@ import { Avatar, Skeleton } from './ui';
 import { VoiceBar, VoiceMicButton } from './VoiceBar';
 
 export interface ChatMsg { id: string; name: string; color?: string; ai: boolean; mine: boolean; content: string; meta: any; created_at: string; forName?: string }
+export interface ChatMention { id?: string; key: string; label: string; ai?: boolean; color?: string }
 
 const SKELETON_ROWS = [
   { ai: false, headerW: 96, lines: ['82%', '54%'] as const },
@@ -41,6 +42,7 @@ export function ChatView({
   offline,
   hasTabBar,
   loading,
+  mentions,
   voiceContext = 'ai_chat',
 }: {
   messages: ChatMsg[];
@@ -51,6 +53,7 @@ export function ChatView({
   offline?: boolean;
   hasTabBar?: boolean;
   loading?: boolean;
+  mentions?: ChatMention[];
   voiceContext?: TranscribeContext;
 }) {
   const c = useColors();
@@ -70,6 +73,38 @@ export function ChatView({
   });
   const data = [...messages].reverse();
   const sendDisabled = !text.trim() || busy;
+
+  const mentionQuery = useMemo(() => {
+    if (!mentions?.length) return null;
+    const m = text.match(/(?:^|\s)@([\p{L}\p{N}_-]*)$/u);
+    return m ? m[1] : null;
+  }, [text, mentions]);
+
+  const mentionOptions = useMemo(() => {
+    if (mentionQuery === null || !mentions?.length) return [];
+    const qTr = mentionQuery.toLocaleLowerCase('tr');
+    const qEn = mentionQuery.toLowerCase();
+    return mentions
+      .filter(o => {
+        const keyTr = o.key.toLocaleLowerCase('tr');
+        const keyEn = o.key.toLowerCase();
+        const labelTr = o.label.toLocaleLowerCase('tr');
+        const labelEn = o.label.toLowerCase();
+        return (
+          keyTr.startsWith(qTr) ||
+          keyEn.startsWith(qEn) ||
+          labelTr.startsWith(qTr) ||
+          labelEn.startsWith(qEn)
+        );
+      })
+      .slice(0, 6);
+  }, [mentionQuery, mentions]);
+
+  function pickMention(key: string) {
+    hapticLight();
+    setText(t => t.replace(/@([\p{L}\p{N}_-]*)$/u, `@${key} `));
+    requestAnimationFrame(() => inputRef.current?.focus());
+  }
 
   async function send() {
     const v = text.trim();
@@ -230,6 +265,47 @@ export function ChatView({
           paddingBottom: hasTabBar ? 10 : Math.max(10, insets.bottom),
         }}
       >
+        {voice.state === 'idle' && mentionOptions.length > 0 && (
+          <View
+            accessibilityLabel="Etiket önerileri"
+            style={{
+              marginBottom: 8,
+              borderRadius: 14,
+              borderWidth: 1,
+              borderColor: c.border,
+              backgroundColor: c.bg,
+              overflow: 'hidden',
+            }}
+          >
+            {mentionOptions.map((o, idx) => (
+              <Pressable
+                key={o.id ?? `${o.key}-${idx}`}
+                onPress={() => pickMention(o.key)}
+                accessibilityRole="button"
+                accessibilityLabel={`${o.label} (@${o.key}) etiketle`}
+                style={({ pressed }) => ({
+                  minHeight: 44,
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 10,
+                  borderTopWidth: idx > 0 ? 1 : 0,
+                  borderTopColor: c.border,
+                  backgroundColor: pressed ? c.surface2 : 'transparent',
+                })}
+              >
+                <Avatar name={o.label} color={o.color} ai={o.ai} size={26} />
+                <Text style={{ color: c.text, fontWeight: '600', fontSize: 14, flex: 1 }} numberOfLines={1}>
+                  {o.label}
+                </Text>
+                <Text style={{ color: c.muted, fontSize: 12.5 }} numberOfLines={1}>
+                  @{o.key}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
         {voice.state !== 'idle' ? (
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <VoiceBar
