@@ -36,7 +36,7 @@ export interface NoteLite {
 export interface ClaimedJob {
   job: { id: string; kind: 'ai_chat' | 'team_mention'; attempt: number };
   user: { id: string; name: string };
-  team: { id: string; name: string; members: string[] | null; captain?: string | null };
+  team: { id: string; name: string; members: string[] | null; captain?: string | null; units?: { name: string; members: string[] }[] | null };
   message: string;
   context: {
     history?: { role: 'user' | 'assistant'; content: string }[];

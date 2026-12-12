@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
-import type { AiStatus, Channel, Conversation, Member, Profile, Team, Todo, TodoAuthor } from '../lib/types';
+import type { AiStatus, Channel, Conversation, Member, Profile, Team, Todo, TodoAuthor, Unit, UnitMember } from '../lib/types';
 
 type Listener = (payload: { eventType: string; new: any; old: any }) => void;
 
@@ -14,6 +14,8 @@ interface AppState {
   role: 'captain' | 'member' | null;
   isAppAdmin: boolean;
   members: Member[];
+  units: Unit[];
+  unitMembers: UnitMember[];
   profiles: Record<string, Profile>;
   channels: Channel[];
   conversations: Conversation[];
@@ -43,6 +45,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [role, setRole] = useState<'captain' | 'member' | null>(null);
   const [isAppAdmin, setIsAppAdmin] = useState(false);
   const [members, setMembers] = useState<Member[]>([]);
+  const [units, setUnits] = useState<Unit[]>([]);
+  const [unitMembers, setUnitMembers] = useState<UnitMember[]>([]);
   const [profiles, setProfiles] = useState<Record<string, Profile>>({});
   const [channels, setChannels] = useState<Channel[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -89,15 +93,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setMe(prof);
     const { data: mine } = await supabase.from('team_members').select('*').eq('user_id', uid).order('joined_at').limit(1);
     const m = mine?.[0];
-    if (!m) { setTeam(null); setRole(null); setConversations([]); setConversationsReady(false); setReady(true); return; }
-    const [{ data: t }, { data: ms }, { data: chs }] = await Promise.all([
+    if (!m) { setTeam(null); setRole(null); setUnits([]); setUnitMembers([]); setConversations([]); setConversationsReady(false); setReady(true); return; }
+    const [{ data: t }, { data: ms }, { data: chs }, { data: us, error: usErr }, { data: ums, error: umsErr }] = await Promise.all([
       supabase.from('teams').select('*').eq('id', m.team_id).single(),
       supabase.from('team_members').select('*').eq('team_id', m.team_id),
       supabase.from('channels').select('*').eq('team_id', m.team_id).order('created_at'),
+      supabase.from('units').select('*').eq('team_id', m.team_id).order('created_at'),
+      supabase.from('unit_members').select('*').eq('team_id', m.team_id),
     ]);
     const ids = (ms ?? []).map(x => x.user_id);
     const { data: ps } = await supabase.from('profiles').select('*').in('id', ids.length ? ids : [uid]);
     setTeam(t); setRole(m.role); setMembers(ms ?? []); setChannels(chs ?? []);
+    if (!usErr && us) setUnits(us);
+    if (!umsErr && ums) setUnitMembers(ums);
     setProfiles(Object.fromEntries((ps ?? []).map(p => [p.id, p])));
     setReady(true);
   }, [uid, oauthFullName]);
@@ -183,6 +191,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const a = p.new as TodoAuthor; setAuthors(x => ({ ...x, [a.todo_id]: a.user_id }));
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'team_members', filter: `team_id=eq.${team.id}` }, () => reloadTeam())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'units', filter: `team_id=eq.${team.id}` }, () => reloadTeam())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'unit_members', filter: `team_id=eq.${team.id}` }, () => reloadTeam())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'ai_accounts', filter: `team_id=eq.${team.id}` }, p => { emit('ai_accounts')(p); refreshAiStatus(); })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations', filter: `user_id=eq.${uid}` }, () => reloadConversations())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'channel_messages', filter: `team_id=eq.${team.id}` }, p => {
@@ -211,9 +221,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [uid]);
 
   const value = useMemo<AppState>(() => ({
-    ready, session, me, team, role, isAppAdmin, members, profiles, channels, conversations, conversationsReady, todos, authors, aiStatus, unread,
+    ready, session, me, team, role, isAppAdmin, members, units, unitMembers, profiles, channels, conversations, conversationsReady, todos, authors, aiStatus, unread,
     reloadTeam, reloadTodos, reloadConversations, refreshAiStatus, setProfile: setMe, on, markRead,
-  }), [ready, session, me, team, role, isAppAdmin, members, profiles, channels, conversations, conversationsReady, todos, authors, aiStatus, unread,
+  }), [ready, session, me, team, role, isAppAdmin, members, units, unitMembers, profiles, channels, conversations, conversationsReady, todos, authors, aiStatus, unread,
        reloadTeam, reloadTodos, reloadConversations, refreshAiStatus, on, markRead]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

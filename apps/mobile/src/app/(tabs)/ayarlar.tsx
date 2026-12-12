@@ -25,7 +25,7 @@ export default function Ayarlar() {
   const c = useColors();
   const { pref, setPref } = useThemePref();
   const insets = useSafeAreaInsets();
-  const { me, session, team, role, members, profiles, aiStatus, reloadTeam, signOut, deleteAccount } = useApp();
+  const { me, session, team, role, members, profiles, units, unitMembers, aiStatus, reloadTeam, signOut, deleteAccount } = useApp();
   const [name, setName] = useState(me?.display_name ?? '');
   const [color, setColor] = useState<string>(me?.avatar_color ?? AVATAR_COLORS[0]);
   const [busy, setBusy] = useState(false);
@@ -36,6 +36,9 @@ export default function Ayarlar() {
   const [delConfirm, setDelConfirm] = useState('');
   const [delBusy, setDelBusy] = useState(false);
   const [delErr, setDelErr] = useState('');
+  const [unitName, setUnitName] = useState('');
+  const [unitModalUser, setUnitModalUser] = useState<{ id: string; name: string } | null>(null);
+  const [unitSel, setUnitSel] = useState<string[]>([]);
   const [pushPerm, setPushPerm] = useState<PushPermState>('undetermined');
   const [checkingUpdate, setCheckingUpdate] = useState(false);
 
@@ -219,6 +222,70 @@ export default function Ayarlar() {
     buttons.push({ text: 'Takımdan çıkar', style: 'destructive', onPress: () => confirmRemoveMember(userId, displayName) });
     buttons.push({ text: 'Vazgeç', style: 'cancel' });
     Alert.alert(displayName, 'Üye işlemleri', buttons);
+  }
+
+  // Birim işlemleri (yalnızca kaptan RPC'leri); başarıda sessizce yenile
+  async function runUnitRpc(fn: string, args: Record<string, unknown>): Promise<boolean> {
+    if (teamBusy) return false;
+    setTeamRpcBusy(true);
+    try {
+      const { error } = await supabase.rpc(fn, args);
+      if (error) {
+        Alert.alert('Hata', errText(error));
+        return false;
+      }
+      await reloadTeam();
+      return true;
+    } catch (e) {
+      Alert.alert('Hata', errText(e));
+      return false;
+    } finally {
+      setTeamRpcBusy(false);
+    }
+  }
+
+  async function addUnit() {
+    const trimmed = unitName.trim();
+    if (!team || !trimmed) return;
+    if (await runUnitRpc('create_unit', { t: team.id, unit_name: trimmed })) {
+      hapticSuccess();
+      setUnitName('');
+    }
+  }
+
+  function confirmDeleteUnit(unitId: string, name: string) {
+    if (teamBusy) return;
+    Alert.alert(
+      'Birimi sil',
+      `"${name}" birimi silinecek ve üyelerden kaldırılacak.`,
+      [
+        { text: 'Vazgeç', style: 'cancel' },
+        { text: 'Sil', style: 'destructive', onPress: () => { void runUnitRpc('delete_unit', { unit: unitId }); } },
+      ],
+    );
+  }
+
+  function openUnitModal(userId: string, displayName: string) {
+    setUnitSel(unitMembers.filter(um => um.user_id === userId).map(um => um.unit_id));
+    setUnitModalUser({ id: userId, name: displayName });
+  }
+
+  function toggleUnitSel(unitId: string) {
+    setUnitSel(sel => (sel.includes(unitId) ? sel.filter(x => x !== unitId) : [...sel, unitId]));
+  }
+
+  async function saveMemberUnits() {
+    if (!team || !unitModalUser) return;
+    const validIds = unitSel.filter(id => units.some(u => u.id === id));
+    if (await runUnitRpc('set_member_units', { t: team.id, u: unitModalUser.id, unit_ids: validIds })) {
+      hapticSuccess();
+      setUnitModalUser(null);
+    }
+  }
+
+  function memberUnits(userId: string) {
+    const ids = new Set(unitMembers.filter(um => um.user_id === userId).map(um => um.unit_id));
+    return units.filter(u => ids.has(u.id));
   }
 
   function confirmLeaveTeam() {
@@ -432,8 +499,34 @@ export default function Ayarlar() {
                     }}
                   >
                     <Avatar name={profiles[m.user_id].display_name} color={profiles[m.user_id].avatar_color} size={28} />
-                    <Text style={{ color: c.text, flex: 1 }}>{profiles[m.user_id].display_name}</Text>
-                    {m.role === 'captain' && <Badge tone="brand" label="KAPTAN" />}
+                    <View style={{ flex: 1, gap: 4 }}>
+                      <Text style={{ color: c.text }}>{profiles[m.user_id].display_name}</Text>
+                      {(m.role === 'captain' || memberUnits(m.user_id).length > 0) && (
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+                          {m.role === 'captain' && <Badge tone="brand" label="KAPTAN" />}
+                          {memberUnits(m.user_id).map(u => <Badge key={u.id} tone="neutral" label={u.name} />)}
+                        </View>
+                      )}
+                    </View>
+                    {role === 'captain' && (
+                      <Pressable
+                        onPress={() => openUnitModal(m.user_id, profiles[m.user_id].display_name)}
+                        disabled={teamBusy}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${profiles[m.user_id].display_name} birimlerini düzenle`}
+                        style={({ pressed }) => ({
+                          minHeight: 44,
+                          minWidth: 44,
+                          paddingHorizontal: 8,
+                          justifyContent: 'center',
+                          alignItems: 'center',
+                          borderRadius: 8,
+                          opacity: teamBusy ? 0.5 : pressed ? 0.7 : 1,
+                        })}
+                      >
+                        <Text style={{ color: c.brand, fontSize: 13.5, fontWeight: '600' }}>Birimler</Text>
+                      </Pressable>
+                    )}
                     {role === 'captain' && m.user_id !== session?.user.id && (
                       <Pressable
                         onPress={() => openMemberMenu(m.user_id, profiles[m.user_id].display_name, m.role)}
@@ -489,6 +582,60 @@ export default function Ayarlar() {
             )}
           </Card>
         </View>
+
+        {role === 'captain' && team && (
+          <View style={{ gap: 6 }}>
+            <Text style={sectionLabel}>BİRİMLER</Text>
+            <Card>
+              <Text style={label}>Elektronik, Yazılım gibi birimler oluştur; üyelere TAKIM bölümünden ata.</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+                <View style={{ flex: 1 }}>
+                  <Input label="Birim adı" value={unitName} onChangeText={setUnitName} maxLength={40} />
+                </View>
+                <Button
+                  title="Ekle"
+                  style={{ minHeight: 44 }}
+                  loading={teamRpcBusy}
+                  disabled={!unitName.trim() || teamBusy}
+                  onPress={addUnit}
+                />
+              </View>
+              {units.length === 0 ? (
+                <Text style={label}>Henüz birim yok.</Text>
+              ) : units.map((u, idx) => (
+                <View
+                  key={u.id}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 10,
+                    borderTopWidth: idx > 0 ? 1 : 0,
+                    borderTopColor: c.border,
+                  }}
+                >
+                  <Text style={{ color: c.text, flex: 1 }}>{u.name}</Text>
+                  <Pressable
+                    onPress={() => confirmDeleteUnit(u.id, u.name)}
+                    disabled={teamBusy}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${u.name} birimini sil`}
+                    style={({ pressed }) => ({
+                      minHeight: 44,
+                      minWidth: 44,
+                      paddingHorizontal: 10,
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                      borderRadius: 8,
+                      opacity: teamBusy ? 0.5 : pressed ? 0.7 : 1,
+                    })}
+                  >
+                    <Text style={{ color: c.danger, fontSize: 13.5, fontWeight: '600' }}>Sil</Text>
+                  </Pressable>
+                </View>
+              ))}
+            </Card>
+          </View>
+        )}
 
         <View style={{ gap: 6 }}>
           <Text style={sectionLabel}>DERİNAI</Text>
@@ -640,6 +787,65 @@ export default function Ayarlar() {
         </View>
       </ScrollView>
       <KeyboardSpacer />
+
+      <Modal visible={unitModalUser !== null} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={() => { if (!teamRpcBusy) setUnitModalUser(null); }}>
+        <KeyboardAvoidingView
+          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }}
+          behavior="padding"
+          automaticOffset
+        >
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            bounces={false}
+            contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 20 }}
+          >
+            <Card style={{ width: '100%', maxWidth: 420, alignSelf: 'center' }}>
+              <Text style={{ color: c.text, fontSize: 17, fontWeight: '700' }}>{unitModalUser?.name} · Birimler</Text>
+              {units.length === 0 ? (
+                <Text style={label}>Önce BİRİMLER bölümünden birim oluştur.</Text>
+              ) : units.map(u => {
+                const checked = unitSel.includes(u.id);
+                return (
+                  <Pressable
+                    key={u.id}
+                    onPress={() => toggleUnitSel(u.id)}
+                    accessibilityRole="checkbox"
+                    accessibilityLabel={u.name}
+                    accessibilityState={{ checked }}
+                    style={({ pressed }) => ({
+                      minHeight: 44,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 10,
+                      borderRadius: 8,
+                      backgroundColor: pressed ? c.surface2 : 'transparent',
+                    })}
+                  >
+                    <Ionicons name={checked ? 'checkbox' : 'square-outline'} size={24} color={checked ? c.brand : c.muted} />
+                    <Text style={{ color: c.text, flex: 1, fontSize: 15 }}>{u.name}</Text>
+                  </Pressable>
+                );
+              })}
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <Button
+                  title="Vazgeç"
+                  variant="secondary"
+                  style={{ flex: 1, minHeight: 44 }}
+                  disabled={teamRpcBusy}
+                  onPress={() => setUnitModalUser(null)}
+                />
+                <Button
+                  title="Kaydet"
+                  style={{ flex: 1, minHeight: 44 }}
+                  loading={teamRpcBusy}
+                  disabled={units.length === 0}
+                  onPress={saveMemberUnits}
+                />
+              </View>
+            </Card>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </Modal>
 
       <Modal visible={delModal} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={closeDeleteModal}>
         <KeyboardAvoidingView

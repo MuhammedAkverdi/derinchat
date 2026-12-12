@@ -10,6 +10,8 @@ import { useOnlineReconnect } from '../components/OfflineBanner';
 export interface Profile { id: string; display_name: string; avatar_color: string }
 export interface Team { id: string; name: string; invite_code: string }
 export interface Member { team_id: string; user_id: string; role: 'captain' | 'member' }
+export interface Unit { id: string; team_id: string; name: string; created_at: string }
+export interface UnitMember { unit_id: string; team_id: string; user_id: string }
 export interface Channel { id: string; name: string; topic: string }
 export interface Conversation { id: string; title: string; updated_at: string }
 export interface Todo { id: string; text: string; raw_text: string | null; source: string; assignee_id: string | null; due_date: string | null; done: boolean; created_at: string; source_ref: any }
@@ -20,6 +22,7 @@ type Listener = (p: { eventType: string; new: any; old: any }) => void;
 interface State {
   ready: boolean; session: Session | null; me: Profile | null; team: Team | null; role: 'captain' | 'member' | null; isAppAdmin: boolean;
   members: Member[]; profiles: Record<string, Profile>; channels: Channel[]; conversations: Conversation[];
+  units: Unit[]; unitMembers: UnitMember[];
   todos: Todo[]; authors: Record<string, string>; aiStatus: AiStatus | null;
   unread: Record<string, number>;
   patchTodoLocal: (id: string, patch: Partial<Todo>) => void;
@@ -43,6 +46,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [members, setMembers] = useState<Member[]>([]);
   const [profiles, setProfiles] = useState<Record<string, Profile>>({});
   const [channels, setChannels] = useState<Channel[]>([]);
+  const [units, setUnits] = useState<Unit[]>([]);
+  const [unitMembers, setUnitMembers] = useState<UnitMember[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [todos, setTodos] = useState<Todo[]>([]);
   const [authors, setAuthors] = useState<Record<string, string>>({});
@@ -63,6 +68,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => data.subscription.unsubscribe();
   }, []);
 
+  // Birimler ayrı yüklenir: hata/yoksa (ör. migration henüz uygulanmadı) mevcut liste korunur
+  const loadUnits = useCallback(async (teamId: string) => {
+    try {
+      const [{ data: us, error: usErr }, { data: ums, error: umsErr }] = await Promise.all([
+        supabase.from('units').select('*').eq('team_id', teamId).order('created_at'),
+        supabase.from('unit_members').select('*').eq('team_id', teamId),
+      ]);
+      if (!usErr && us) setUnits(us);
+      if (!umsErr && ums) setUnitMembers(ums);
+    } catch {
+      /* offline */
+    }
+  }, []);
+
   const reloadTeam = useCallback(async () => {
     if (!uid) return;
     try {
@@ -77,7 +96,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // Ağ hatasında mevcut takım durumunu sıfırlama
       if (mineErr) return;
       const m = mine?.[0];
-      if (!m) { setTeam(null); setRole(null); setChannels([]); setMembers([]); setProfiles({}); setUnread({}); return; }
+      if (!m) { setTeam(null); setRole(null); setChannels([]); setMembers([]); setProfiles({}); setUnits([]); setUnitMembers([]); setUnread({}); return; }
       const [{ data: t, error: tErr }, { data: ms, error: msErr }, { data: chs, error: chsErr }] = await Promise.all([
         supabase.from('teams').select('*').eq('id', m.team_id).single(),
         supabase.from('team_members').select('*').eq('team_id', m.team_id),
@@ -87,6 +106,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const ids = (ms ?? []).map((x: Member) => x.user_id);
       const { data: ps, error: psErr } = await supabase.from('profiles').select('*').in('id', ids.length ? ids : [uid]);
       setTeam(t); setRole(m.role); setMembers(ms ?? []); setChannels(chs ?? []);
+      await loadUnits(m.team_id);
       if (!psErr && ps) {
         setProfiles(Object.fromEntries(ps.map((p: Profile) => [p.id, p])));
       }
@@ -95,7 +115,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } finally {
       setReady(true);
     }
-  }, [uid]);
+  }, [uid, loadUnits]);
 
   const reloadTodos = useCallback(async () => {
     if (!team) return;
@@ -248,6 +268,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const a = p.new as any; setAuthors(x => ({ ...x, [a.todo_id]: a.user_id }));
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'team_members', filter: `team_id=eq.${team.id}` }, () => reloadTeam())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'units', filter: `team_id=eq.${team.id}` }, () => { void loadUnits(team.id); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'unit_members', filter: `team_id=eq.${team.id}` }, () => { void loadUnits(team.id); })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'channels', filter: `team_id=eq.${team.id}` }, () => reloadTeam())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations', filter: `user_id=eq.${uid}` }, () => reloadConversations())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'channel_messages', filter: `team_id=eq.${team.id}` }, p => {
@@ -265,7 +287,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
       });
     return () => { supabase.removeChannel(ch); };
-  }, [team, uid, reloadTeam, reloadConversations]);
+  }, [team, uid, reloadTeam, reloadConversations, loadUnits]);
 
   const on = useCallback((table: string, cb: Listener) => {
     if (!listeners.current.has(table)) listeners.current.set(table, new Set());
@@ -331,7 +353,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const value = useMemo(() => ({ ready, session, me, team, role, isAppAdmin, members, profiles, channels, conversations, todos, authors, aiStatus, unread, patchTodoLocal, removeTodoLocal, reloadTeam, reloadTodos, reloadConversations, refreshAi, on, markChannelRead, signOut, deleteAccount }),
-    [ready, session, me, team, role, isAppAdmin, members, profiles, channels, conversations, todos, authors, aiStatus, unread, patchTodoLocal, removeTodoLocal, reloadTeam, reloadTodos, reloadConversations, refreshAi, on, markChannelRead, signOut, deleteAccount]);
+  const value = useMemo(() => ({ ready, session, me, team, role, isAppAdmin, members, profiles, channels, units, unitMembers, conversations, todos, authors, aiStatus, unread, patchTodoLocal, removeTodoLocal, reloadTeam, reloadTodos, reloadConversations, refreshAi, on, markChannelRead, signOut, deleteAccount }),
+    [ready, session, me, team, role, isAppAdmin, members, profiles, channels, units, unitMembers, conversations, todos, authors, aiStatus, unread, patchTodoLocal, removeTodoLocal, reloadTeam, reloadTodos, reloadConversations, refreshAi, on, markChannelRead, signOut, deleteAccount]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

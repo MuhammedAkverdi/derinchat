@@ -3,6 +3,8 @@ import type { AccountKind, MemoryKind } from '@derinchat/core';
 export interface Profile { id: string; display_name: string; avatar_color: string }
 export interface Team { id: string; name: string; invite_code: string; created_by: string; created_at: string }
 export interface Member { team_id: string; user_id: string; role: 'captain' | 'member'; joined_at: string }
+export interface Unit { id: string; team_id: string; name: string; created_at: string }
+export interface UnitMember { unit_id: string; team_id: string; user_id: string }
 export interface Conversation { id: string; team_id: string; user_id: string; title: string; created_at: string; updated_at: string }
 export interface AddedTodo { id: string; text: string }
 export interface MsgMeta { provider?: string; added?: AddedTodo[]; error?: boolean; for?: string; for_id?: string; reply_to?: string; job_id?: string }
