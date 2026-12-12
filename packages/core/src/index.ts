@@ -7,3 +7,4 @@ export * from './vertex.ts';
 export * from './env.ts';
 export * from './retrieval.ts';
 export * from './dream.ts';
+export * from './transcribe.ts';
