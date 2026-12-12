@@ -5,18 +5,15 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "backgroundColor": "#0b1b3f",
+    "backgroundColor": "#f8fafc",
     "userInterfaceStyle": "automatic",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#0b1b3f"
-    },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "app.derinchat.mobile"
+      "bundleIdentifier": "app.derinchat.mobile",
+      "buildNumber": "1"
     },
     "android": {
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#0b1b3f",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -37,7 +34,20 @@
       [
         "expo-notifications",
         {
-          "color": "#0b1b3f"
+          "color": "#2563eb"
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#f8fafc",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#0b111e"
+          }
         }
       ],
       [
