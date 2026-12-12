@@ -12,6 +12,7 @@ interface AppState {
   me: Profile | null;
   team: Team | null;
   role: 'captain' | 'member' | null;
+  isAppAdmin: boolean;
   members: Member[];
   profiles: Record<string, Profile>;
   channels: Channel[];
@@ -40,6 +41,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Profile | null>(null);
   const [team, setTeam] = useState<Team | null>(null);
   const [role, setRole] = useState<'captain' | 'member' | null>(null);
+  const [isAppAdmin, setIsAppAdmin] = useState(false);
   const [members, setMembers] = useState<Member[]>([]);
   const [profiles, setProfiles] = useState<Record<string, Profile>>({});
   const [channels, setChannels] = useState<Channel[]>([]);
@@ -138,6 +140,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [team, uid, channels]);
 
   useEffect(() => { if (uid) reloadTeam(); else { setTeam(null); setMe(null); setConversations([]); setConversationsReady(false); } }, [uid, reloadTeam]);
+  useEffect(() => {
+    if (!uid) {
+      setIsAppAdmin(false);
+      return;
+    }
+    let cancelled = false;
+    setIsAppAdmin(false);
+    (async () => {
+      try {
+        const { data, error } = await supabase.rpc('is_app_admin');
+        if (!cancelled) setIsAppAdmin(!error && Boolean(data));
+      } catch {
+        if (!cancelled) setIsAppAdmin(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [uid]);
   useEffect(() => { setConversationsReady(false); reloadTodos(); reloadConversations(); refreshAiStatus(); }, [reloadTodos, reloadConversations, refreshAiStatus]);
   useEffect(() => { loadUnread(); }, [loadUnread]);
   useEffect(() => {
@@ -192,9 +211,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [uid]);
 
   const value = useMemo<AppState>(() => ({
-    ready, session, me, team, role, members, profiles, channels, conversations, conversationsReady, todos, authors, aiStatus, unread,
+    ready, session, me, team, role, isAppAdmin, members, profiles, channels, conversations, conversationsReady, todos, authors, aiStatus, unread,
     reloadTeam, reloadTodos, reloadConversations, refreshAiStatus, setProfile: setMe, on, markRead,
-  }), [ready, session, me, team, role, members, profiles, channels, conversations, conversationsReady, todos, authors, aiStatus, unread,
+  }), [ready, session, me, team, role, isAppAdmin, members, profiles, channels, conversations, conversationsReady, todos, authors, aiStatus, unread,
        reloadTeam, reloadTodos, reloadConversations, refreshAiStatus, on, markRead]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

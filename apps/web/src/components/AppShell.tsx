@@ -1,7 +1,7 @@
 // Uygulama iskeleti: sol menü, sayfa, isteğe bağlı sağ todo paneli
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Sparkles, Hash, CheckSquare, Settings, Plus, Menu as MenuIcon, PanelRightOpen, PanelRightClose, LogOut, Moon, Sun, Monitor, MessageSquare, Search, X, Keyboard, Brain, Zap } from 'lucide-react';
+import { Sparkles, Hash, CheckSquare, Settings, Plus, Menu as MenuIcon, PanelRightOpen, PanelRightClose, LogOut, Moon, Sun, Monitor, MessageSquare, MessageSquarePlus, Search, X, Keyboard, Brain, Zap } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useApp } from '../state/app';
 import { cx } from '../lib/format';
@@ -12,11 +12,12 @@ import { Avatar, IconButton, Menu, MenuItem, Modal, useFocusTrap } from './ui';
 import { Logo } from './Brand';
 import { TodoPanel } from './TodoPanel';
 import { NewChannelModal } from './NewChannelModal';
+import { FeedbackModal } from './FeedbackModal';
 
 export { applyTheme };
 
-interface Shell { panelOpen: boolean; togglePanel: () => void; openNav: () => void; openQuick: () => void }
-const ShellCtx = createContext<Shell>({ panelOpen: false, togglePanel: () => {}, openNav: () => {}, openQuick: () => {} });
+interface Shell { panelOpen: boolean; togglePanel: () => void; openNav: () => void; openQuick: () => void; openFeedback: () => void }
+const ShellCtx = createContext<Shell>({ panelOpen: false, togglePanel: () => {}, openNav: () => {}, openQuick: () => {}, openFeedback: () => {} });
 export const useShell = () => useContext(ShellCtx);
 
 const readPanel = () => { try { return localStorage.getItem('dc-todo-panel') === '1'; } catch { return false; } };
@@ -45,6 +46,7 @@ export function AppShell() {
   const [navOpen, setNavOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const isLgUp = useMediaMatch('(min-width: 1024px)');
   const isXl = useMediaMatch('(min-width: 1280px)');
   const isLgOverlay = isLgUp && !isXl;
@@ -60,7 +62,7 @@ export function AppShell() {
     setOverlayOpen(false);
   }, [loc.pathname]);
 
-  const panelExcluded = loc.pathname.startsWith('/todo') || loc.pathname.startsWith('/ayarlar');
+  const panelExcluded = loc.pathname.startsWith('/todo') || loc.pathname.startsWith('/ayarlar') || loc.pathname.startsWith('/geri-bildirim');
   const showDockedPanel = !panelExcluded && isXl && dockedOpen;
   const showOverlayPanel = !panelExcluded && isLgOverlay && overlayOpen;
   const panelOpen = showDockedPanel || showOverlayPanel;
@@ -77,8 +79,9 @@ export function AppShell() {
     }
   }, [isXl, isLgOverlay]);
 
-  const openQuick = useCallback(() => { setNavOpen(false); setOverlayOpen(false); setHelpOpen(false); setQuickOpen(true); }, []);
-  const openHelp = useCallback(() => { setNavOpen(false); setOverlayOpen(false); setQuickOpen(false); setHelpOpen(true); }, []);
+  const openQuick = useCallback(() => { setNavOpen(false); setOverlayOpen(false); setHelpOpen(false); setFeedbackOpen(false); setQuickOpen(true); }, []);
+  const openHelp = useCallback(() => { setNavOpen(false); setOverlayOpen(false); setQuickOpen(false); setFeedbackOpen(false); setHelpOpen(true); }, []);
+  const openFeedback = useCallback(() => { setNavOpen(false); setOverlayOpen(false); setQuickOpen(false); setHelpOpen(false); setFeedbackOpen(true); }, []);
   useFocusTrap(todoDrawerRef, showOverlayPanel, closeOverlay);
 
   useEffect(() => {
@@ -86,19 +89,19 @@ export function AppShell() {
       const action = matchShortcut(e);
       if (!action || action === 'escape') return;
       e.preventDefault();
-      if (action === 'quick-switch') { setOverlayOpen(false); setHelpOpen(false); setQuickOpen(o => !o); }
-      else if (action === 'toggle-todo-panel') { setQuickOpen(false); setHelpOpen(false); togglePanel(); }
-      else if (action === 'nav-ai') { setQuickOpen(false); setHelpOpen(false); nav('/ai'); }
-      else if (action === 'nav-team') { setQuickOpen(false); setHelpOpen(false); nav(`/kanal/${channels[0]?.name ?? 'genel'}`); }
-      else if (action === 'nav-todo') { setQuickOpen(false); setHelpOpen(false); nav('/todo'); }
-      else if (action === 'help') { setOverlayOpen(false); setQuickOpen(false); setHelpOpen(o => !o); }
+      if (action === 'quick-switch') { setNavOpen(false); setOverlayOpen(false); setHelpOpen(false); setFeedbackOpen(false); setQuickOpen(o => !o); }
+      else if (action === 'toggle-todo-panel') { setNavOpen(false); setQuickOpen(false); setHelpOpen(false); setFeedbackOpen(false); togglePanel(); }
+      else if (action === 'nav-ai') { setNavOpen(false); setQuickOpen(false); setHelpOpen(false); setFeedbackOpen(false); nav('/ai'); }
+      else if (action === 'nav-team') { setNavOpen(false); setQuickOpen(false); setHelpOpen(false); setFeedbackOpen(false); nav(`/kanal/${channels[0]?.name ?? 'genel'}`); }
+      else if (action === 'nav-todo') { setNavOpen(false); setQuickOpen(false); setHelpOpen(false); setFeedbackOpen(false); nav('/todo'); }
+      else if (action === 'help') { setNavOpen(false); setOverlayOpen(false); setQuickOpen(false); setFeedbackOpen(false); setHelpOpen(o => !o); }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [channels, nav, togglePanel]);
 
   return (
-    <ShellCtx.Provider value={{ panelOpen, togglePanel, openNav: () => setNavOpen(true), openQuick }}>
+    <ShellCtx.Provider value={{ panelOpen, togglePanel, openNav: () => setNavOpen(true), openQuick, openFeedback }}>
       <div className="flex h-dvh overflow-hidden">
         <aside className="hidden w-[264px] shrink-0 md:flex"><Sidebar onOpenHelp={openHelp} /></aside>
         {navOpen && (
@@ -132,10 +135,11 @@ export function AppShell() {
           </div>
         )}
       </div>
-      <QuickSwitchModal open={quickOpen} onClose={() => setQuickOpen(false)} onTogglePanel={togglePanel} onOpenHelp={openHelp} />
+      <QuickSwitchModal open={quickOpen} onClose={() => setQuickOpen(false)} onTogglePanel={togglePanel} onOpenHelp={openHelp} onOpenFeedback={openFeedback} />
       <Modal open={helpOpen} onClose={() => setHelpOpen(false)} title="Klavye kısayolları">
         <ShortcutList />
       </Modal>
+      <FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
     </ShellCtx.Provider>
   );
 }
@@ -171,7 +175,7 @@ export function PageHeader({ title, subtitle, icon, actions, noPanelToggle }: { 
 
 function Sidebar({ onClose, onOpenHelp }: { onClose?: () => void; onOpenHelp: () => void }) {
   const { team, me, role, channels, conversations, todos, unread, aiStatus, session } = useApp();
-  const { openQuick } = useShell();
+  const { openQuick, openFeedback } = useShell();
   const nav = useNavigate();
   const sidebarId = useId();
   const [newChannel, setNewChannel] = useState(false);
@@ -262,9 +266,19 @@ function Sidebar({ onClose, onOpenHelp }: { onClose?: () => void; onOpenHelp: ()
 
         <div className="mt-5 space-y-0.5">
           <NavLink to="/todo" className={item}><CheckSquare className="size-4" /><span className="flex-1">Todo</span>{openCount > 0 && <span className="text-xs tabular-nums">{openCount}</span>}</NavLink>
+          <NavLink to="/geri-bildirim" className={item}><MessageSquarePlus className="size-4" />Geri bildirim</NavLink>
           <NavLink to="/ayarlar" className={item}><Settings className="size-4" />Ayarlar</NavLink>
         </div>
       </nav>
+
+      <button
+        type="button"
+        onClick={openFeedback}
+        className="mx-3 mb-1 flex min-h-11 md:min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] text-sidebar-text/85 transition-colors hover:bg-white/5 hover:text-white"
+      >
+        <MessageSquarePlus className="size-4 shrink-0" />
+        <span>Hızlı geri bildirim</span>
+      </button>
 
       {role === 'captain' ? (
         <button type="button" onClick={() => nav('/ayarlar/ai')} aria-label={`${statusText} — bağlayıcı ayarlarını aç`} title="Bağlayıcı ayarlarını aç" className="mx-3 mb-2 flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12.5px] transition-colors hover:bg-white/5 hover:text-white">
@@ -286,6 +300,7 @@ function Sidebar({ onClose, onOpenHelp }: { onClose?: () => void; onOpenHelp: ()
           {close => (<>
             <ThemeItems close={close} />
             <div role="separator" className="my-1 border-t border-line" />
+            <MenuItem onClick={() => { close(); openFeedback(); }}><MessageSquarePlus className="size-4" />Geri bildirim gönder</MenuItem>
             <MenuItem onClick={() => { close(); onOpenHelp(); }}><Keyboard className="size-4" />Klavye kısayolları</MenuItem>
             <MenuItem onClick={() => { close(); nav('/ayarlar/profil'); }}><Settings className="size-4" />Profil ayarları</MenuItem>
             <MenuItem danger onClick={() => supabase.auth.signOut()}><LogOut className="size-4" />Çıkış yap</MenuItem>
@@ -339,6 +354,8 @@ const QUICK_ACTIONS: readonly QuickSwitchItem[] = [
   { id: 'act:toggle-panel', kind: 'action', label: 'Todo panelini aç / kapat', actionId: 'toggle-todo-panel', keywords: ['panel', 'todo', 'kenar'] },
   { id: 'act:toggle-theme', kind: 'action', label: 'Temayı değiştir (Açık / Koyu)', actionId: 'toggle-theme', keywords: ['tema', 'koyu', 'açık', 'dark'] },
   { id: 'act:open-help', kind: 'action', label: 'Klavye kısayolları', actionId: 'open-help', keywords: ['kısayol', 'yardım', 'klavye'] },
+  { id: 'act:feedback', kind: 'action', label: 'Geri bildirim gönder', actionId: 'open-feedback', keywords: ['geri bildirim', 'feedback', 'hata', 'öneri', 'fikir'] },
+  { id: 'act:feedback-list', kind: 'action', label: 'Geri bildirimler', to: '/geri-bildirim', keywords: ['geri bildirim', 'feedback', 'kutu'] },
 ];
 
 const KIND_BADGE: Record<QuickSwitchItem['kind'], string> = {
@@ -356,17 +373,25 @@ function QuickSwitchIcon({ item }: { item: QuickSwitchItem }) {
   if (item.id === 'act:memory') return <Brain className={cls} />;
   if (item.actionId === 'toggle-theme') return <Moon className={cls} />;
   if (item.actionId === 'open-help') return <Keyboard className={cls} />;
+  if (item.id === 'act:feedback' || item.id === 'act:feedback-list' || item.actionId === 'open-feedback') return <MessageSquarePlus className={cls} />;
   return <Zap className={cls} />;
 }
 
-function runQuickAction(actionId: QuickSwitchActionId | undefined, onTogglePanel: () => void, onOpenHelp: () => void, navAi: () => void) {
+function runQuickAction(
+  actionId: QuickSwitchActionId | undefined,
+  onTogglePanel: () => void,
+  onOpenHelp: () => void,
+  onOpenFeedback: () => void,
+  navAi: () => void,
+) {
   if (actionId === 'toggle-theme') applyTheme(isDarkResolved(getTheme()) ? 'light' : 'dark');
   else if (actionId === 'toggle-todo-panel') onTogglePanel();
   else if (actionId === 'open-help') onOpenHelp();
+  else if (actionId === 'open-feedback') onOpenFeedback();
   else if (actionId === 'new-chat') navAi();
 }
 
-function QuickSwitchModal({ open, onClose, onTogglePanel, onOpenHelp }: { open: boolean; onClose: () => void; onTogglePanel: () => void; onOpenHelp: () => void }) {
+function QuickSwitchModal({ open, onClose, onTogglePanel, onOpenHelp, onOpenFeedback }: { open: boolean; onClose: () => void; onTogglePanel: () => void; onOpenHelp: () => void; onOpenFeedback: () => void }) {
   const { channels, conversations } = useApp();
   const nav = useNavigate();
   const listId = useId();
@@ -405,7 +430,7 @@ function QuickSwitchModal({ open, onClose, onTogglePanel, onOpenHelp }: { open: 
       nav(item.to);
       return;
     }
-    runQuickAction(item.actionId, onTogglePanel, onOpenHelp, () => nav('/ai'));
+    runQuickAction(item.actionId, onTogglePanel, onOpenHelp, onOpenFeedback, () => nav('/ai'));
   }
 
   function onInputKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {

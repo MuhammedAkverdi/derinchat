@@ -36,7 +36,7 @@ export interface KeyEventLike {
   isComposing?: boolean;
 }
 
-export type QuickSwitchActionId = 'new-chat' | 'toggle-theme' | 'toggle-todo-panel' | 'open-help';
+export type QuickSwitchActionId = 'new-chat' | 'toggle-theme' | 'toggle-todo-panel' | 'open-help' | 'open-feedback';
 
 export interface QuickSwitchItem {
   id: string;

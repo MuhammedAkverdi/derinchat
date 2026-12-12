@@ -11,6 +11,7 @@ import { AppShell } from './components/AppShell';
 import { AiChatPage } from './pages/AiChat';
 import { ChannelPage } from './pages/Channel';
 import { TodosPage } from './pages/Todos';
+import { FeedbackPage } from './pages/Feedback';
 import { SettingsPage } from './pages/Settings';
 import { OpenRouterCallback } from './pages/OpenRouterCallback';
 import { PrivacyPage, KvkkPage } from './pages/Legal';
@@ -41,6 +42,7 @@ function Root() {
         <Route path="/ai/:id" element={<AiChatPage />} />
         <Route path="/kanal/:name" element={<ChannelPage />} />
         <Route path="/todo" element={<TodosPage />} />
+        <Route path="/geri-bildirim" element={<FeedbackPage />} />
         <Route path="/ayarlar" element={<SettingsPage />} />
         <Route path="/ayarlar/:tab" element={<SettingsPage />} />
       </Route>
