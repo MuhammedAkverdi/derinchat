@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Copy, RefreshCw, Crown, UserMinus, LogOut, PartyPopper } from 'lucide-react';
 import { supabase, errText } from '../../lib/supabase';
@@ -10,8 +10,14 @@ export function TeamTab({ isNew }: { isNew?: boolean }) {
   const toast = useToast();
   const nav = useNavigate();
   const [name, setName] = useState(team?.name ?? '');
+  const [savingName, setSavingName] = useState(false);
   const uid = session?.user.id;
   const captain = role === 'captain';
+
+  useEffect(() => {
+    if (team?.name) setName(team.name);
+  }, [team?.name]);
+
   if (!team) return null;
   const link = `${location.origin}/katil/${team.invite_code}`;
 
@@ -24,20 +30,25 @@ export function TeamTab({ isNew }: { isNew?: boolean }) {
 
   return (<>
     {isNew && captain && (
-      <div className="flex items-start gap-3 rounded-xl border border-brand/30 bg-brand-soft p-4 text-sm">
+      <div className="fade-in flex items-start gap-3 rounded-xl border border-brand/30 bg-brand-soft p-4 text-sm">
         <PartyPopper className="mt-0.5 size-5 shrink-0 text-brand" />
-        <div><p className="font-semibold text-ink">Takımın hazır!</p><p className="mt-0.5 text-muted">Aşağıdaki bağlantıyı takım arkadaşlarına gönder. Sonra <button className="font-medium text-brand underline" onClick={() => nav('/ayarlar/ai')}>Bağlayıcılardan Vertex AI&apos;ı bağla</button>, böylece DerinAI cevap vermeye başlar.</p></div>
+        <div><p className="font-semibold text-ink">Takımın hazır!</p><p className="mt-0.5 text-muted">Aşağıdaki bağlantıyı takım arkadaşlarına gönder. Sonra <button type="button" className="font-medium text-brand underline" onClick={() => nav('/ayarlar/ai')}>Bağlayıcılardan Vertex AI&apos;ı bağla</button>, böylece DerinAI cevap vermeye başlar.</p></div>
       </div>
     )}
 
     <Card title="Takım" description={captain ? 'Takım adını yalnızca kaptan değiştirebilir.' : undefined}>
       <div className="max-w-md">
-        <Field label="Takım adı"><Input value={name} onChange={e => setName(e.target.value)} disabled={!captain} maxLength={60} /></Field>
+        <Field label="Takım adı"><Input name="team-name" value={name} onChange={e => setName(e.target.value)} disabled={!captain} maxLength={60} /></Field>
       </div>
       {captain && name.trim() && name.trim() !== team.name && (
-        <Button className="mt-3" onClick={async () => {
-          const { error } = await supabase.from('teams').update({ name: name.trim() }).eq('id', team.id);
-          if (error) toast(errText(error), 'error'); else { toast('Takım adı güncellendi'); reloadTeam(); }
+        <Button className="mt-3" loading={savingName} onClick={async () => {
+          setSavingName(true);
+          try {
+            const { error } = await supabase.from('teams').update({ name: name.trim() }).eq('id', team.id);
+            if (error) toast(errText(error), 'error'); else { toast('Takım adı güncellendi'); await reloadTeam(); }
+          } finally {
+            setSavingName(false);
+          }
         }}>Kaydet</Button>
       )}
     </Card>
@@ -45,13 +56,13 @@ export function TeamTab({ isNew }: { isNew?: boolean }) {
     {captain && (
       <Card title="Davet et" description="Bağlantıyı açan kişi hesabıyla takıma katılır.">
         <div className="flex flex-wrap gap-2">
-          <Input readOnly value={link} className="flex-1 font-mono text-[13px]" onFocus={e => e.currentTarget.select()} />
+          <Input name="invite-link" aria-label="Davet bağlantısı" readOnly value={link} className="flex-1 font-mono text-[13px]" onFocus={e => e.currentTarget.select()} />
           <Button variant="secondary" onClick={() => copy(link, 'Bağlantı')}><Copy className="size-4" />Kopyala</Button>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
           <span className="text-muted">Davet kodu:</span>
           <code className="rounded-md bg-surface-2 px-2 py-1 font-mono text-[14px] tracking-widest">{team.invite_code}</code>
-          <button className="text-[13px] text-brand hover:underline" onClick={() => copy(team.invite_code, 'Kod')}>Kopyala</button>
+          <button type="button" className="min-h-11 sm:min-h-8 px-2 rounded-md text-[13px] text-brand hover:bg-surface-2 hover:underline transition-colors" onClick={() => copy(team.invite_code, 'Kod')}>Kopyala</button>
           <ConfirmButton size="sm" variant="ghost" confirmText="Eski kod çalışmaz olur, emin misin?"
             onConfirm={() => { rpc('regenerate_invite', { t: team.id }, 'Yeni davet kodu oluşturuldu'); }}>
             <RefreshCw className="size-3.5" />Kodu yenile
@@ -73,7 +84,7 @@ export function TeamTab({ isNew }: { isNew?: boolean }) {
               </div>
               {m.role === 'captain' && <Badge tone="brand"><Crown className="size-3" />Kaptan</Badge>}
               {captain && m.user_id !== uid && (
-                <Menu trigger={open => <Button size="sm" variant="ghost" onClick={open}>Yönet</Button>}>
+                <Menu trigger={(open, isOpen) => <Button size="sm" variant="ghost" onClick={open} aria-haspopup="menu" aria-expanded={isOpen}>Yönet</Button>}>
                   {close => (<>
                     {m.role !== 'captain' && <MenuItem onClick={() => { close(); rpc('transfer_captain', { t: team.id, u: m.user_id }, `${p?.display_name} artık kaptan`); }}><Crown className="size-4" />Kaptanlığı devret</MenuItem>}
                     <MenuItem danger onClick={() => { close(); rpc('remove_member', { t: team.id, u: m.user_id }, `${p?.display_name} takımdan çıkarıldı`); }}><UserMinus className="size-4" />Takımdan çıkar</MenuItem>

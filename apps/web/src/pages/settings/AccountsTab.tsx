@@ -7,7 +7,7 @@ import { useApp } from '../../state/app';
 import { addAccount } from '../../lib/accounts';
 import { cx } from '../../lib/format';
 import type { AiAccount } from '../../lib/types';
-import { Badge, Button, Card, ConfirmButton, Field, Input, Modal, Spinner, useToast } from '../../components/ui';
+import { Badge, Button, Card, ConfirmButton, Field, Input, Modal, SkeletonCard, useToast } from '../../components/ui';
 
 const VERTEX_MODEL_PRESETS = [VERTEX_DEFAULT_MODEL, 'gemini-3.5-flash'] as const;
 
@@ -64,7 +64,7 @@ export function AccountsTab() {
     await Promise.all([load(), refreshAiStatus()]);
   }
 
-  if (!accounts) return <Spinner />;
+  if (!accounts) return <div role="status" aria-label="Bağlayıcılar yükleniyor"><SkeletonCard /></div>;
 
   const vertexAccounts = accounts.filter(a => a.kind === 'vertex');
   const legacyAccounts = accounts.filter(a => a.kind !== 'vertex');
@@ -113,7 +113,7 @@ export function AccountsTab() {
         <Card title="Vertex AI Bağla" description={vertexInfo.note}>
           <div className="rounded-xl border border-brand/25 bg-brand-soft/40 p-4">
             <div className="flex items-start gap-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand text-white shadow-sm">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-solid text-white shadow-sm">
                 <Cloud className="size-5" />
               </span>
               <div className="min-w-0 flex-1">
@@ -205,13 +205,14 @@ function VertexModelEditor({ account, onSave }: { account: AiAccount; onSave: (m
       <div className="flex flex-wrap items-center gap-2 text-[13px]">
         <span className="text-muted">Model:</span>
         <input
+          name="vertex-model"
           aria-label="Vertex AI model adı"
           value={value}
           onChange={e => setValue(e.target.value)}
           placeholder={VERTEX_DEFAULT_MODEL}
           onBlur={() => commit(value)}
           onKeyDown={e => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-          className="h-8 min-w-0 flex-1 rounded-lg border border-line bg-surface px-2.5 font-mono text-[12.5px] text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/15 sm:max-w-xs"
+          className="min-h-11 sm:min-h-8 min-w-0 flex-1 rounded-lg border border-line bg-surface px-2.5 font-mono text-[12.5px] text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/15 sm:max-w-xs"
         />
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
@@ -221,10 +222,11 @@ function VertexModelEditor({ account, onSave }: { account: AiAccount; onSave: (m
             <button
               key={preset}
               type="button"
+              aria-pressed={active}
               onMouseDown={e => e.preventDefault()}
               onClick={() => commit(preset)}
               className={cx(
-                'rounded-md border px-2 py-0.5 font-mono text-[11.5px] transition-colors',
+                'min-h-11 sm:min-h-7 rounded-md border px-2.5 py-0.5 font-mono text-[11.5px] transition-colors',
                 active
                   ? 'border-brand bg-brand-soft text-brand'
                   : 'border-line bg-surface text-muted hover:border-brand/40 hover:text-ink',
@@ -289,12 +291,12 @@ function CustomizeVertexModal({ open, onClose, onDone }: { open: boolean; onClos
       <div className="grid gap-4">
         <p className="text-[13px] text-muted">{info.note}</p>
         <Field label="Görünen ad">
-          <Input value={label} onChange={e => setLabel(e.target.value)} maxLength={60} />
+          <Input name="vertex-label" value={label} onChange={e => setLabel(e.target.value)} maxLength={60} />
         </Field>
         <Field label="Model" hint={`Örn. ${VERTEX_DEFAULT_MODEL} (Model Garden'daki model kimliği)`}>
-          <Input value={model} onChange={e => setModel(e.target.value)} className="font-mono text-[13px]" />
+          <Input name="vertex-custom-model" value={model} onChange={e => setModel(e.target.value)} className="font-mono text-[13px]" />
         </Field>
-        {err && <p className="rounded-lg bg-danger-soft px-3 py-2 text-[13px] text-danger">{err}</p>}
+        {err && <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[13px] text-danger">{err}</p>}
       </div>
     </Modal>
   );

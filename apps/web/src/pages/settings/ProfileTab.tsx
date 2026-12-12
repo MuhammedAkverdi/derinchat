@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Moon, Sun, Monitor, LogOut, Shield, FileText } from 'lucide-react';
+import { Moon, Sun, Monitor, LogOut, Shield, FileText, Check } from 'lucide-react';
 import { supabase, errText } from '../../lib/supabase';
 import { useApp } from '../../state/app';
 import { cx } from '../../lib/format';
@@ -32,13 +32,22 @@ export function ProfileTab() {
     if (me?.display_name && !name) setName(me.display_name);
   }, [me?.display_name]);
 
+  useEffect(() => {
+    if (me?.avatar_color) setColor(me.avatar_color);
+  }, [me?.avatar_color]);
+
+  const unchanged = name.trim() === (me?.display_name ?? '') && color === (me?.avatar_color ?? COLORS[0].hex);
+
   async function save() {
     if (!me || name.trim().length < 2) return toast('Ad en az 2 harf olmalı', 'error');
     setBusy(true);
-    const { data, error } = await supabase.from('profiles').update({ display_name: name.trim(), avatar_color: color }).eq('id', me.id).select().single();
-    setBusy(false);
-    if (error) return toast(errText(error), 'error');
-    setProfile(data); toast('Profil kaydedildi');
+    try {
+      const { data, error } = await supabase.from('profiles').update({ display_name: name.trim(), avatar_color: color }).eq('id', me.id).select().single();
+      if (error) return toast(errText(error), 'error');
+      setProfile(data); toast('Profil kaydedildi');
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (<>
@@ -48,22 +57,24 @@ export function ProfileTab() {
         <div className="flex flex-wrap gap-2">
           {COLORS.map(c => (
             <button key={c.hex} type="button" aria-label={`Avatar rengi: ${c.name}`} aria-pressed={color === c.hex} onClick={() => setColor(c.hex)} style={{ background: c.hex }}
-              className={cx('size-9 rounded-lg ring-offset-2 ring-offset-surface transition-transform duration-150 hover:scale-105 active:scale-95', color === c.hex && 'ring-2 ring-brand')} />
+              className={cx('inline-flex size-11 sm:size-9 items-center justify-center rounded-lg ring-offset-2 ring-offset-surface transition-transform duration-150 hover:scale-105 active:scale-95', color === c.hex && 'ring-2 ring-brand')}>
+              {color === c.hex && <Check className="size-4 text-white" strokeWidth={3} />}
+            </button>
           ))}
         </div>
       </div>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        <Field label="Ad"><Input value={name} onChange={e => setName(e.target.value)} maxLength={60} /></Field>
-        <Field label="E-posta"><Input value={session?.user.email ?? ''} disabled /></Field>
+        <Field label="Ad"><Input name="profile-name" value={name} onChange={e => setName(e.target.value)} maxLength={60} /></Field>
+        <Field label="E-posta"><Input name="profile-email" value={session?.user.email ?? ''} disabled /></Field>
       </div>
-      <Button className="mt-5" onClick={save} loading={busy}>Kaydet</Button>
+      <Button className="mt-5" onClick={save} loading={busy} disabled={unchanged}>Kaydet</Button>
     </Card>
 
     <Card title="Görünüm">
-      <div className="grid grid-cols-3 gap-2 sm:max-w-md">
+      <div role="group" aria-label="Tema seçimi" className="grid grid-cols-3 gap-2 sm:max-w-md">
         {([['light', 'Açık', Sun], ['dark', 'Koyu', Moon], ['system', 'Sistem', Monitor]] as const).map(([k, l, I]) => (
-          <button key={k} aria-pressed={theme === k} onClick={() => setTheme(k)}
-            className={cx('flex flex-col items-center gap-1.5 rounded-xl border px-3 py-3 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98]', theme === k ? 'border-brand bg-brand-soft text-brand' : 'border-line hover:bg-surface-2')}>
+          <button key={k} type="button" aria-pressed={theme === k} onClick={() => setTheme(k)}
+            className={cx('flex min-h-11 flex-col items-center gap-1.5 rounded-xl border px-3 py-3 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98]', theme === k ? 'border-brand bg-brand-soft text-brand' : 'border-line hover:bg-surface-2')}>
             <I className="size-5" />{l}
           </button>
         ))}
@@ -76,11 +87,11 @@ export function ProfileTab() {
 
     <Card title="Gizlilik ve KVKK">
       <div className="flex flex-wrap gap-3 text-sm">
-        <Link to="/gizlilik" className="inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-3.5 py-2 font-medium text-ink transition-colors hover:bg-surface-2">
+        <Link to="/gizlilik" className="inline-flex min-h-11 sm:min-h-9 items-center gap-2 rounded-lg border border-line bg-surface px-3.5 py-2 font-medium text-ink transition-colors hover:bg-surface-2">
           <Shield className="size-4 text-brand" />
           Gizlilik Politikası
         </Link>
-        <Link to="/kvkk" className="inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-3.5 py-2 font-medium text-ink transition-colors hover:bg-surface-2">
+        <Link to="/kvkk" className="inline-flex min-h-11 sm:min-h-9 items-center gap-2 rounded-lg border border-line bg-surface px-3.5 py-2 font-medium text-ink transition-colors hover:bg-surface-2">
           <FileText className="size-4 text-brand" />
           KVKK Aydınlatma Metni
         </Link>

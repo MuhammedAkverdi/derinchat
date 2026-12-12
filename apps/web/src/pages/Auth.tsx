@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
-import { MailCheck } from 'lucide-react';
+import { Eye, EyeOff, MailCheck } from 'lucide-react';
 import { supabase, errText } from '../lib/supabase';
 import { useApp } from '../state/app';
 import { Button, Field, Input } from '../components/ui';
@@ -16,6 +16,7 @@ export function AuthPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
+  const [showPw, setShowPw] = useState(false);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
@@ -27,9 +28,15 @@ export function AuthPage() {
     const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
     const oauthErr = params.get('error_description') || params.get('error') || hashParams.get('error_description') || hashParams.get('error');
     if (oauthErr) setErr(errText(oauthErr));
-    const { data } = supabase.auth.onAuthStateChange(e => { if (e === 'PASSWORD_RECOVERY') setMode('reset'); });
+    const { data } = supabase.auth.onAuthStateChange(e => { if (e === 'PASSWORD_RECOVERY') { setMode('reset'); setShowPw(false); } });
     return () => data.subscription.unsubscribe();
   }, [params]);
+
+  function switchMode(nextMode: Mode) {
+    setMode(nextMode);
+    setShowPw(false);
+    setErr('');
+  }
 
   if (session && mode !== 'reset') return <Navigate to={next} replace />;
 
@@ -62,11 +69,11 @@ export function AuthPage() {
           options: { data: { display_name: name.trim() }, emailRedirectTo: `${location.origin}/giris?sonra=${encodeURIComponent(next)}` },
         });
         if (error) throw error;
-        if (!data.session) { setSentText(`${email} adresine bir onay bağlantısı gönderdik. Bağlantıya tıkladıktan sonra giriş yapabilirsin.`); setMode('sent'); }
+        if (!data.session) { setSentText(`${email} adresine bir onay bağlantısı gönderdik. Bağlantıya tıkladıktan sonra giriş yapabilirsin.`); switchMode('sent'); }
       } else if (mode === 'forgot') {
         const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/giris` });
         if (error) throw error;
-        setSentText(`${email} adresine şifre sıfırlama bağlantısı gönderdik.`); setMode('sent');
+        setSentText(`${email} adresine şifre sıfırlama bağlantısı gönderdik.`); switchMode('sent');
       } else if (mode === 'reset') {
         const { error } = await supabase.auth.updateUser({ password: pw });
         if (error) throw error;
@@ -93,25 +100,36 @@ export function AuthPage() {
           {titles[mode][1] && <p className="mt-1 text-sm text-muted">{titles[mode][1]}</p>}
 
           {mode === 'sent' ? (
-            <div className="mt-6 rounded-xl border border-line bg-surface p-5">
+            <div className="mt-6 rounded-xl border border-line bg-surface p-5 shadow-card fade-in">
               <MailCheck className="size-6 text-brand" />
               <p className="mt-3 text-sm">{sentText}</p>
-              <Button variant="secondary" className="mt-5 w-full" onClick={() => setMode('login')}>Girişe dön</Button>
+              <Button variant="secondary" className="mt-5 w-full" onClick={() => switchMode('login')}>Girişe dön</Button>
             </div>
           ) : (
             <form onSubmit={submit} className="mt-7 grid gap-4">
-              {mode === 'register' && <Field label="Adın"><Input value={name} onChange={e => setName(e.target.value)} autoComplete="name" maxLength={60} required placeholder="Ali Yılmaz" /></Field>}
-              {mode !== 'reset' && <Field label="E-posta"><Input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" required placeholder="ornek@mail.com" /></Field>}
+              {mode === 'register' && <Field label="Adın"><Input name="name" value={name} onChange={e => setName(e.target.value)} autoComplete="name" maxLength={60} required placeholder="Ali Yılmaz" /></Field>}
+              {mode !== 'reset' && <Field label="E-posta"><Input name="email" type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" required placeholder="ornek@mail.com" /></Field>}
               {mode !== 'forgot' && (
                 <Field label="Şifre">
-                  <Input type="password" value={pw} onChange={e => setPw(e.target.value)} minLength={6} required
-                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
+                  <div className="relative">
+                    <Input name="password" type={showPw ? 'text' : 'password'} value={pw} onChange={e => setPw(e.target.value)} minLength={6} required
+                      autoComplete={mode === 'login' ? 'current-password' : 'new-password'} className="pr-11 sm:pr-10" />
+                    <button
+                      type="button"
+                      onClick={() => setShowPw(v => !v)}
+                      aria-label={showPw ? 'Şifreyi gizle' : 'Şifreyi göster'}
+                      className="absolute right-0 top-1/2 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-2 hover:text-ink sm:right-1 sm:size-8"
+                    >
+                      {showPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    </button>
+                  </div>
                 </Field>
               )}
-              {mode === 'login' && <button type="button" onClick={() => setMode('forgot')} className="-mt-2 justify-self-end text-[13px] text-brand hover:underline">Şifremi unuttum</button>}
+              {mode === 'login' && <button type="button" onClick={() => switchMode('forgot')} className="-mt-2 inline-flex min-h-11 items-center justify-self-end text-[13px] text-brand hover:underline sm:min-h-9">Şifremi unuttum</button>}
               {mode === 'register' && (
                 <label className="flex items-start gap-2.5 text-[13px] leading-snug text-muted cursor-pointer">
                   <input
+                    name="consent"
                     type="checkbox"
                     checked={consent}
                     onChange={e => setConsent(e.target.checked)}
@@ -143,15 +161,15 @@ export function AuthPage() {
                 </>
               )}
               <p className="text-center text-[13px] text-muted">
-                {mode === 'login' ? <>Hesabın yok mu? <button type="button" className="font-medium text-brand hover:underline" onClick={() => { setMode('register'); setErr(''); }}>Kayıt ol</button></>
-                  : <>Hesabın var mı? <button type="button" className="font-medium text-brand hover:underline" onClick={() => { setMode('login'); setErr(''); }}>Giriş yap</button></>}
+                {mode === 'login' ? <>Hesabın yok mu? <button type="button" className="inline-flex min-h-11 items-center font-medium text-brand hover:underline sm:min-h-9" onClick={() => switchMode('register')}>Kayıt ol</button></>
+                  : <>Hesabın var mı? <button type="button" className="inline-flex min-h-11 items-center font-medium text-brand hover:underline sm:min-h-9" onClick={() => switchMode('login')}>Giriş yap</button></>}
               </p>
             </form>
           )}
           <div className="mt-8 flex items-center justify-center gap-3 text-xs text-muted">
-            <Link to="/gizlilik" className="hover:text-ink hover:underline">Gizlilik Politikası</Link>
+            <Link to="/gizlilik" className="inline-flex min-h-11 items-center py-1 hover:text-ink hover:underline sm:min-h-8">Gizlilik Politikası</Link>
             <span aria-hidden="true">·</span>
-            <Link to="/kvkk" className="hover:text-ink hover:underline">KVKK Aydınlatma Metni</Link>
+            <Link to="/kvkk" className="inline-flex min-h-11 items-center py-1 hover:text-ink hover:underline sm:min-h-8">KVKK Aydınlatma Metni</Link>
           </div>
         </div>
       </main>

@@ -17,17 +17,27 @@ export function Onboarding() {
 
   async function join(e: FormEvent) {
     e.preventDefault(); setErr(''); setBusy('join');
-    const { error } = await supabase.rpc('join_team', { code });
-    setBusy(null);
-    if (error) return setErr(errText(error));
-    await reloadTeam(); nav('/kanal/genel');
+    try {
+      const { error } = await supabase.rpc('join_team', { code });
+      if (error) return setErr(errText(error));
+      await reloadTeam(); nav('/kanal/genel');
+    } catch (error) {
+      setErr(errText(error));
+    } finally {
+      setBusy(null);
+    }
   }
   async function create(e: FormEvent) {
     e.preventDefault(); setErr(''); setBusy('create');
-    const { error } = await supabase.rpc('create_team', { team_name: name });
-    setBusy(null);
-    if (error) return setErr(errText(error));
-    await reloadTeam(); nav('/ayarlar/takim?yeni=1');
+    try {
+      const { error } = await supabase.rpc('create_team', { team_name: name });
+      if (error) return setErr(errText(error));
+      await reloadTeam(); nav('/ayarlar/takim?yeni=1');
+    } catch (error) {
+      setErr(errText(error));
+    } finally {
+      setBusy(null);
+    }
   }
 
   return (
@@ -39,24 +49,24 @@ export function Onboarding() {
           <h1 className="text-[26px] font-bold tracking-tight">Merhaba{me?.display_name ? ` ${me.display_name}` : ''}</h1>
           <p className="mt-1 text-sm text-muted">Bir takıma katıl ya da yeni bir takım kur.</p>
 
-          <form onSubmit={join} className="mt-7 rounded-xl border border-line bg-surface p-5">
+          <form onSubmit={join} className="mt-7 rounded-xl border border-line bg-surface p-5 shadow-card fade-in">
             <div className="mb-3 flex items-center gap-2 font-semibold"><Users className="size-4 text-brand" />Davet koduyla katıl</div>
             <div className="flex gap-2">
-              <Input value={code} onChange={e => setCode(e.target.value.toUpperCase())} placeholder="Ör. 7F3A9C2B" maxLength={12} required className="font-mono tracking-wider" />
-              <Button type="submit" loading={busy === 'join'}>Katıl</Button>
+              <Input name="invite-code" aria-label="Davet kodu" value={code} onChange={e => setCode(e.target.value.toUpperCase())} placeholder="Ör. 7F3A9C2B" maxLength={12} required className="font-mono tracking-wider" />
+              <Button type="submit" loading={busy === 'join'} disabled={busy !== null}>Katıl</Button>
             </div>
           </form>
 
-          <form onSubmit={create} className="mt-4 rounded-xl border border-line bg-surface p-5">
+          <form onSubmit={create} className="mt-4 rounded-xl border border-line bg-surface p-5 shadow-card fade-in">
             <div className="mb-3 flex items-center gap-2 font-semibold"><Plus className="size-4 text-brand" />Yeni takım kur</div>
             <Field label="Takım adı" hint="Takımı kuran kişi kaptan olur; AI hesaplarını ve üyeleri kaptan yönetir.">
-              <Input value={name} onChange={e => setName(e.target.value)} placeholder="Ör. DerinMavi" maxLength={60} required />
+              <Input name="team-name" value={name} onChange={e => setName(e.target.value)} placeholder="Ör. DerinMavi" maxLength={60} required />
             </Field>
-            <Button type="submit" variant="secondary" className="mt-4 w-full" loading={busy === 'create'}>Takımı kur</Button>
+            <Button type="submit" variant="secondary" className="mt-4 w-full" loading={busy === 'create'} disabled={busy !== null}>Takımı kur</Button>
           </form>
 
           {err && <p role="alert" className="mt-4 rounded-lg bg-danger-soft px-3 py-2 text-[13px] text-danger">{err}</p>}
-          <button onClick={() => supabase.auth.signOut()} className="mx-auto mt-6 flex items-center gap-1.5 text-[13px] text-muted hover:text-ink"><LogOut className="size-3.5" />Çıkış yap</button>
+          <button type="button" onClick={() => supabase.auth.signOut()} className="mx-auto mt-6 flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-[13px] text-muted transition-colors hover:bg-surface-2 hover:text-ink sm:min-h-9"><LogOut className="size-3.5" />Çıkış yap</button>
         </div>
       </main>
     </div>

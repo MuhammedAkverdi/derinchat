@@ -1,11 +1,11 @@
 // Hafıza: DerinAI'ın uzun süreli notları (modelden bağımsız)
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Brain, Calendar, Search, Link2, Sparkles } from 'lucide-react';
+import { Brain, Calendar, Search, Link2, Sparkles, X } from 'lucide-react';
 import { supabase, errText } from '../../lib/supabase';
 import { useApp } from '../../state/app';
 import { cx, localDate, relative } from '../../lib/format';
 import type { MemoryNote, MemoryReview, MemoryReviewAction, MemoryReviewItem } from '../../lib/types';
-import { Badge, Button, Card, ConfirmButton, EmptyState, Spinner, useToast } from '../../components/ui';
+import { Badge, Button, Card, ConfirmButton, EmptyState, SkeletonCard, Spinner, useToast } from '../../components/ui';
 
 const KIND_LABEL: Record<string, string> = { core: 'Çekirdek', person: 'Kişi', fact: 'Bilgi', preference: 'Tercih', decision: 'Karar', project: 'Proje', summary: 'Sohbet özeti' };
 
@@ -175,38 +175,47 @@ export function MemoryTab() {
     if (!team || !isCaptain) return;
     setStartingReview(true);
     setPollExpired(false);
-    const { error } = await supabase.rpc('start_memory_review', { t: team.id });
-    setStartingReview(false);
-    if (error) {
-      toast(errText(error), 'error');
-      return;
+    try {
+      const { error } = await supabase.rpc('start_memory_review', { t: team.id });
+      if (error) {
+        toast(errText(error), 'error');
+        return;
+      }
+      setDismissedPanel(false);
+      await loadReview();
+    } finally {
+      setStartingReview(false);
     }
-    setDismissedPanel(false);
-    await loadReview();
   }, [team, isCaptain, toast, loadReview]);
 
   const applyItem = useCallback(async (item: MemoryReviewItem) => {
     setBusyItemId(item.id);
-    const { error } = await supabase.rpc('apply_memory_review_item', { item_id: item.id });
-    setBusyItemId(null);
-    if (error) {
-      toast(errText(error), 'error');
-      return;
+    try {
+      const { error } = await supabase.rpc('apply_memory_review_item', { item_id: item.id });
+      if (error) {
+        toast(errText(error), 'error');
+        return;
+      }
+      toast('Öneri uygulandı');
+      await Promise.all([loadReview(), load()]);
+    } finally {
+      setBusyItemId(null);
     }
-    toast('Öneri uygulandı');
-    await Promise.all([loadReview(), load()]);
   }, [toast, loadReview, load]);
 
   const dismissItem = useCallback(async (item: MemoryReviewItem) => {
     setBusyItemId(item.id);
-    const { error } = await supabase.rpc('dismiss_memory_review_item', { item_id: item.id });
-    setBusyItemId(null);
-    if (error) {
-      toast(errText(error), 'error');
-      return;
+    try {
+      const { error } = await supabase.rpc('dismiss_memory_review_item', { item_id: item.id });
+      if (error) {
+        toast(errText(error), 'error');
+        return;
+      }
+      toast('Öneri yoksayıldı');
+      await loadReview();
+    } finally {
+      setBusyItemId(null);
     }
-    toast('Öneri yoksayıldı');
-    await loadReview();
   }, [toast, loadReview]);
 
   const noteById = useMemo(() => new Map((notes ?? []).map(n => [n.id, n])), [notes]);
@@ -347,28 +356,66 @@ export function MemoryTab() {
       )}
 
       <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
-        <label className="relative block w-full sm:min-w-[200px] sm:flex-1">
+        <div className="relative w-full sm:min-w-[200px] sm:flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted" />
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Notlarda ara" aria-label="Notlarda ara"
-            className="h-9 w-full rounded-lg border border-line bg-surface pl-8 pr-3 text-[14px] outline-none focus:border-brand" />
-        </label>
-        <div className="flex flex-wrap gap-1">
+          <input
+            id="memory-search"
+            name="memory-search"
+            value={q}
+            onChange={e => setQ(e.target.value)}
+            placeholder="Notlarda ara"
+            aria-label="Notlarda ara"
+            className="min-h-11 sm:min-h-9 w-full rounded-lg border border-line bg-surface pl-8 pr-10 text-[14px] outline-none focus:border-brand"
+          />
+          {q && (
+            <button
+              type="button"
+              onClick={() => setQ('')}
+              aria-label="Aramayı temizle"
+              className="absolute right-0 sm:right-1 top-1/2 flex size-11 sm:size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+            >
+              <X className="size-4" />
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Not türü filtresi">
           {dueCount > 0 && (
-            <button onClick={() => setKind(kind === '__due__' ? '' : '__due__')}
-              className={cx('rounded-lg px-2.5 py-1.5 text-[13px] font-medium', kind === '__due__' ? 'bg-warn-soft text-warn' : 'text-warn hover:bg-warn-soft/50')}>
-              Gözden geçir ({dueCount})
+            <button
+              type="button"
+              aria-pressed={kind === '__due__'}
+              onClick={() => setKind(kind === '__due__' ? '' : '__due__')}
+              className={cx('min-h-11 sm:min-h-8 rounded-lg px-2.5 py-1.5 text-[13px] font-medium', kind === '__due__' ? 'bg-warn-soft text-warn' : 'text-warn hover:bg-warn-soft/50')}
+            >
+              Gözden geçir <span className="tabular-nums">({dueCount})</span>
             </button>
           )}
           {['', ...kinds].map(k => (
-            <button key={k || 'all'} onClick={() => setKind(k)} className={cx('rounded-lg px-2.5 py-1.5 text-[13px] font-medium', kind === k ? 'bg-brand-soft text-brand' : 'text-muted hover:bg-surface-2')}>
+            <button
+              key={k || 'all'}
+              type="button"
+              aria-pressed={kind === k}
+              onClick={() => setKind(k)}
+              className={cx('min-h-11 sm:min-h-8 rounded-lg px-2.5 py-1.5 text-[13px] font-medium', kind === k ? 'bg-brand-soft text-brand' : 'text-muted hover:bg-surface-2')}
+            >
               {k ? KIND_LABEL[k] ?? k : 'Hepsi'}
             </button>
           ))}
         </div>
       </div>
-      {notes === null ? <Spinner className="mt-6" /> : shown.length === 0 ? (
+      {notes === null ? (
+        <div role="status" aria-label="Hafıza notları yükleniyor" className="mt-4 space-y-2.5">
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
+      ) : shown.length === 0 ? (
         (notes.length ?? 0) > 0 ? (
-          <EmptyState icon={<Brain className="size-6" />} title="Eşleşen not bulunamadı">Arama terimini veya seçili filtreyi değiştirmeyi dene.</EmptyState>
+          <EmptyState
+            icon={<Brain className="size-6" />}
+            title="Eşleşen not bulunamadı"
+            action={<Button variant="secondary" onClick={() => { setQ(''); setKind(''); }}>Filtreleri temizle</Button>}
+          >
+            Arama terimini veya seçili filtreyi değiştirmeyi dene.
+          </EmptyState>
         ) : (
           <EmptyState icon={<Brain className="size-6" />} title="Henüz not yok">DerinAI ile konuştukça kararlar, tercihler ve proje bilgileri burada birikir.</EmptyState>
         )

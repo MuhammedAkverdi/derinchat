@@ -16,11 +16,11 @@ export function BrandPanel() {
       <div className="absolute -bottom-32 -left-20 size-96 rounded-full bg-[#14b8a6]/10 blur-3xl" />
       <Logo light />
       <div className="relative mt-auto mb-auto max-w-md">
-        <h1 className="text-[34px] font-bold leading-[1.1] tracking-tight">Konuş, DerinAI işleri listeye yazsın.</h1>
+        <p className="text-[34px] font-bold leading-[1.1] tracking-tight">Konuş, DerinAI işleri listeye yazsın.</p>
         <p className="mt-4 text-[15px] text-sidebar-text">Takımınla sohbet et, aklındakini AI'a anlat. Yapılacak bir iş geçtiğinde düzgün bir todo'ya çevrilip listeye eklenir.</p>
-        <div className="mt-10 space-y-3">
-          <div className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-[#2f6bff] px-4 py-2.5 text-[14px]">yarın giriş ekranına bi bakmam lazım galiba, cuma da sunum var</div>
-          <div className="w-fit max-w-[90%] rounded-2xl rounded-bl-md bg-white/10 px-4 py-3 text-[14px] backdrop-blur">
+        <div className="fade-in mt-10 space-y-3">
+          <div className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-brand-solid px-4 py-2.5 text-[14px] ring-1 ring-white/10">yarın giriş ekranına bi bakmam lazım galiba, cuma da sunum var</div>
+          <div className="w-fit max-w-[90%] rounded-2xl rounded-bl-md bg-white/10 px-4 py-3 text-[14px] ring-1 ring-white/10 backdrop-blur">
             <p>İkisini de listene ekledim. Sunum için hazırlık notlarını da istersen çıkarabilirim.</p>
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               {['Giriş ekranını gözden geçir (yarın)', 'Cuma sunumunu hazırla'].map(t => (
