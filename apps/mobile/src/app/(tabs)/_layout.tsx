@@ -1,11 +1,13 @@
 import { ActivityIndicator, View } from 'react-native';
 import { Redirect, Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../state/app';
 import { useColors } from '../../lib/theme';
 
 export default function TabsLayout() {
   const c = useColors();
+  const insets = useSafeAreaInsets();
   const { ready, session, team, todos } = useApp();
   if (!ready) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.bg }}><ActivityIndicator color={c.brand} /></View>;
   if (!session) return <Redirect href="/giris" />;
@@ -16,13 +18,19 @@ export default function TabsLayout() {
     <Tabs screenOptions={{
       headerStyle: { backgroundColor: c.header }, headerTintColor: '#fff', headerTitleStyle: { fontWeight: '700' },
       tabBarActiveTintColor: c.brand, tabBarInactiveTintColor: c.muted,
-      tabBarStyle: { backgroundColor: c.surface, borderTopColor: c.border },
+      tabBarStyle: {
+        backgroundColor: c.surface,
+        borderTopColor: c.border,
+        height: 58 + insets.bottom,
+        paddingBottom: Math.max(insets.bottom, 6),
+        paddingTop: 6,
+      },
       sceneStyle: { backgroundColor: c.bg },
     }}>
-      <Tabs.Screen name="index" options={{ title: 'DerinAI', tabBarIcon: ({ color, size }) => <Ionicons name="sparkles-outline" color={color as string} size={size} /> }} />
-      <Tabs.Screen name="takim" options={{ title: 'Takım', tabBarIcon: ({ color, size }) => <Ionicons name="chatbubbles-outline" color={color as string} size={size} /> }} />
-      <Tabs.Screen name="todo" options={{ title: 'Todo', tabBarBadge: open || undefined, tabBarIcon: ({ color, size }) => <Ionicons name="checkbox-outline" color={color as string} size={size} /> }} />
-      <Tabs.Screen name="ayarlar" options={{ title: 'Ayarlar', tabBarIcon: ({ color, size }) => <Ionicons name="settings-outline" color={color as string} size={size} /> }} />
+      <Tabs.Screen name="index" options={{ title: 'DerinAI', tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'sparkles' : 'sparkles-outline'} color={color as string} size={size} /> }} />
+      <Tabs.Screen name="takim" options={{ title: 'Takım', tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'chatbubbles' : 'chatbubbles-outline'} color={color as string} size={size} /> }} />
+      <Tabs.Screen name="todo" options={{ title: 'Todo', tabBarBadge: open || undefined, tabBarBadgeStyle: { backgroundColor: c.brandSolid, color: '#fff', fontSize: 11, fontWeight: '700' }, tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'checkbox' : 'checkbox-outline'} color={color as string} size={size} /> }} />
+      <Tabs.Screen name="ayarlar" options={{ title: 'Ayarlar', tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'settings' : 'settings-outline'} color={color as string} size={size} /> }} />
     </Tabs>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider, useApp } from '../state/app';
 import { useColors } from '../lib/theme';
 import { subscribeNotificationResponses } from '../lib/notifications';
@@ -31,5 +32,11 @@ function RootStack() {
 }
 
 export default function RootLayout() {
-  return <AppProvider><RootStack /></AppProvider>;
+  return (
+    <SafeAreaProvider>
+      <AppProvider>
+        <RootStack />
+      </AppProvider>
+    </SafeAreaProvider>
+  );
 }

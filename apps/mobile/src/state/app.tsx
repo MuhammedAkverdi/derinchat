@@ -18,7 +18,7 @@ interface State {
   ready: boolean; session: Session | null; me: Profile | null; team: Team | null; role: 'captain' | 'member' | null;
   members: Member[]; profiles: Record<string, Profile>; channels: Channel[]; conversations: Conversation[];
   todos: Todo[]; authors: Record<string, string>; aiStatus: AiStatus | null;
-  reloadTeam: () => Promise<void>; reloadConversations: () => Promise<void>; on: (table: string, cb: Listener) => () => void;
+  reloadTeam: () => Promise<void>; reloadTodos: () => Promise<void>; reloadConversations: () => Promise<void>; refreshAi: () => Promise<void>; on: (table: string, cb: Listener) => () => void;
   signOut: () => Promise<void>;
 }
 
@@ -126,7 +126,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     await supabase.auth.signOut();
   }, []);
 
-  const value = useMemo(() => ({ ready, session, me, team, role, members, profiles, channels, conversations, todos, authors, aiStatus, reloadTeam, reloadConversations, on, signOut }),
-    [ready, session, me, team, role, members, profiles, channels, conversations, todos, authors, aiStatus, reloadTeam, reloadConversations, on, signOut]);
+  const value = useMemo(() => ({ ready, session, me, team, role, members, profiles, channels, conversations, todos, authors, aiStatus, reloadTeam, reloadTodos, reloadConversations, refreshAi, on, signOut }),
+    [ready, session, me, team, role, members, profiles, channels, conversations, todos, authors, aiStatus, reloadTeam, reloadTodos, reloadConversations, refreshAi, on, signOut]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
