@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardSpacer } from '../components/KeyboardSpacer';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, useLocalSearchParams } from 'expo-router';
@@ -81,7 +81,7 @@ export default function Giris() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior="padding" automaticOffset>
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
       <ScrollView
         contentContainerStyle={{
           flexGrow: 1,
@@ -253,6 +253,7 @@ export default function Giris() {
           </Pressable>
         </View>
       </ScrollView>
-    </KeyboardAvoidingView>
+      <KeyboardSpacer />
+    </View>
   );
 }

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Linking, Modal, Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardSpacer } from '../../components/KeyboardSpacer';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -310,11 +311,7 @@ export default function Ayarlar() {
   ];
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: c.bg }}
-      behavior="padding"
-      automaticOffset
-    >
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: Math.max(24, insets.bottom + 12) }}
@@ -642,6 +639,7 @@ export default function Ayarlar() {
           </Card>
         </View>
       </ScrollView>
+      <KeyboardSpacer />
 
       <Modal visible={delModal} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={closeDeleteModal}>
         <KeyboardAvoidingView
@@ -702,6 +700,6 @@ export default function Ayarlar() {
           </ScrollView>
         </KeyboardAvoidingView>
       </Modal>
-    </KeyboardAvoidingView>
+    </View>
   );
 }

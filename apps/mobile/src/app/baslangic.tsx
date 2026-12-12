@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardSpacer } from '../components/KeyboardSpacer';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect } from 'expo-router';
@@ -43,11 +43,7 @@ export default function Baslangic() {
   }
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: c.bg }}
-      behavior="padding"
-      automaticOffset
-    >
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
       <ScrollView
         contentContainerStyle={{ padding: 16, paddingBottom: Math.max(insets.bottom + 24, 32), gap: 14 }}
         keyboardShouldPersistTaps="handled"
@@ -81,6 +77,7 @@ export default function Baslangic() {
         )}
         <Button title="Çıkış yap" variant="secondary" onPress={confirmSignOut} />
       </ScrollView>
-    </KeyboardAvoidingView>
+      <KeyboardSpacer />
+    </View>
   );
 }

@@ -10,7 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardSpacer } from '../components/KeyboardSpacer';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -540,11 +540,7 @@ export default function GeriBildirimScreen() {
   const hasAdminFilters = activeTab === 'admin' && Boolean(statusFilter || kindFilter);
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: c.bg }}
-      behavior="padding"
-      automaticOffset
-    >
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
@@ -890,6 +886,7 @@ export default function GeriBildirimScreen() {
           </View>
         </View>
       </Modal>
-    </KeyboardAvoidingView>
+      <KeyboardSpacer />
+    </View>
   );
 }

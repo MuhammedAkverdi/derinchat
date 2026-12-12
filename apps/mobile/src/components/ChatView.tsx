@@ -12,7 +12,6 @@ import {
   type TextInputInstance,
   View,
 } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -21,6 +20,7 @@ import { dayLabel, sameDay, timeOf, useColors } from '../lib/theme';
 import { hapticLight, hapticWarning } from '../lib/haptics';
 import { useMobileVoiceRecorder } from '../lib/voice';
 import { useApp } from '../state/app';
+import { KeyboardSpacer } from './KeyboardSpacer';
 import { Avatar, Skeleton } from './ui';
 import { VoiceBar, VoiceMicButton } from './VoiceBar';
 
@@ -123,11 +123,7 @@ export function ChatView({
   }
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: c.bg }}
-      behavior="padding"
-      automaticOffset
-    >
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
       {offline && (
         <View style={{ margin: 12, marginBottom: 0, padding: 10, borderRadius: 12, backgroundColor: c.warnSoft, flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
           <Ionicons name="cloud-offline-outline" size={16} color={c.warn} style={{ marginTop: 1 }} />
@@ -262,7 +258,7 @@ export function ChatView({
           backgroundColor: c.surface,
           paddingHorizontal: 12,
           paddingTop: 8,
-          paddingBottom: hasTabBar ? 10 : Math.max(10, insets.bottom),
+          paddingBottom: 10,
         }}
       >
         {voice.state === 'idle' && mentionOptions.length > 0 && (
@@ -377,7 +373,8 @@ export function ChatView({
           </View>
         )}
       </View>
-    </KeyboardAvoidingView>
+      <KeyboardSpacer closedBottom={hasTabBar ? 0 : insets.bottom} style={{ backgroundColor: c.surface }} />
+    </View>
   );
 }
 
