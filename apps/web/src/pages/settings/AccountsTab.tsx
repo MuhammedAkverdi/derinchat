@@ -75,9 +75,9 @@ export function AccountsTab() {
         <Card title="Aktif Bağlayıcı" description={vertexInfo.note}>
           <ul className="space-y-3">
             {vertexAccounts.map(a => (
-              <li key={a.id} className={cx('rounded-xl border p-4', a.is_main ? 'border-brand bg-brand-soft/40' : 'border-line')}>
+              <li key={a.id} className={cx('rounded-xl p-4', a.is_main ? 'bg-brand-soft/50' : 'bg-surface-2/70')}>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface text-brand shadow-xs">
                     <Cloud className="size-4" />
                   </span>
                   <div className="min-w-0 flex-1">
@@ -100,7 +100,7 @@ export function AccountsTab() {
                 <VertexModelEditor account={a} onSave={model => updateModel(a.id, model)} />
 
                 {a.last_error && (
-                  <div className="mt-3 flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-[12.5px] text-danger">
+                  <div className="mt-3 flex items-start gap-2 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger">
                     <AlertTriangle className="mt-0.5 size-4 shrink-0" />
                     <span><strong>Son hata:</strong> {a.last_error}</span>
                   </div>
@@ -111,7 +111,7 @@ export function AccountsTab() {
         </Card>
       ) : (
         <Card title="Vertex AI Bağla" description={vertexInfo.note}>
-          <div className="rounded-xl border border-brand/25 bg-brand-soft/40 p-4">
+          <div className="rounded-xl bg-surface-2/70 p-4">
             <div className="flex items-start gap-3">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-solid text-white shadow-sm">
                 <Cloud className="size-5" />
@@ -144,7 +144,7 @@ export function AccountsTab() {
         <Card title="Eski bağlayıcılar" description="Bu bağlayıcılar şu an devre dışıdır; istersen tek tıkla kaldırabilirsin.">
           <ul className="space-y-2">
             {legacyAccounts.map(a => (
-              <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line px-3.5 py-2.5">
+              <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-2/70 px-3.5 py-2.5">
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <p className="truncate text-[14px] font-medium text-ink">{a.label}</p>
                   <Badge tone="neutral">Devre dışı</Badge>
@@ -226,10 +226,10 @@ function VertexModelEditor({ account, onSave }: { account: AiAccount; onSave: (m
               onMouseDown={e => e.preventDefault()}
               onClick={() => commit(preset)}
               className={cx(
-                'min-h-11 sm:min-h-7 rounded-md border px-2.5 py-0.5 font-mono text-[11.5px] transition-colors',
+                'min-h-11 sm:min-h-7 rounded-md px-2.5 py-0.5 font-mono text-[11.5px] transition-colors',
                 active
-                  ? 'border-brand bg-brand-soft text-brand'
-                  : 'border-line bg-surface text-muted hover:border-brand/40 hover:text-ink',
+                  ? 'bg-brand-solid text-white shadow-xs'
+                  : 'bg-surface text-muted hover:text-ink',
               )}
             >
               {preset}

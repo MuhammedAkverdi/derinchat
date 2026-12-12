@@ -30,7 +30,7 @@ export function TeamTab({ isNew }: { isNew?: boolean }) {
 
   return (<>
     {isNew && captain && (
-      <div className="fade-in flex items-start gap-3 rounded-xl border border-brand/30 bg-brand-soft p-4 text-sm">
+      <div className="fade-in flex items-start gap-3 rounded-xl border-l-[3px] border-brand-solid bg-brand-soft/60 p-4 text-sm">
         <PartyPopper className="mt-0.5 size-5 shrink-0 text-brand" />
         <div><p className="font-semibold text-ink">Takımın hazır!</p><p className="mt-0.5 text-muted">Aşağıdaki bağlantıyı takım arkadaşlarına gönder. Sonra <button type="button" className="font-medium text-brand underline" onClick={() => nav('/ayarlar/ai')}>Bağlayıcılardan Vertex AI&apos;ı bağla</button>, böylece DerinAI cevap vermeye başlar.</p></div>
       </div>
@@ -59,10 +59,10 @@ export function TeamTab({ isNew }: { isNew?: boolean }) {
           <Input name="invite-link" aria-label="Davet bağlantısı" readOnly value={link} className="flex-1 font-mono text-[13px]" onFocus={e => e.currentTarget.select()} />
           <Button variant="secondary" onClick={() => copy(link, 'Bağlantı')}><Copy className="size-4" />Kopyala</Button>
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+        <div className="mt-3 flex flex-wrap items-center gap-2.5 rounded-xl bg-surface-2/60 px-3.5 py-2.5 text-sm">
           <span className="text-muted">Davet kodu:</span>
-          <code className="rounded-md bg-surface-2 px-2 py-1 font-mono text-[14px] tracking-widest">{team.invite_code}</code>
-          <button type="button" className="min-h-11 sm:min-h-8 px-2 rounded-md text-[13px] text-brand hover:bg-surface-2 hover:underline transition-colors" onClick={() => copy(team.invite_code, 'Kod')}>Kopyala</button>
+          <code className="rounded-lg bg-surface px-2.5 py-1 font-mono text-[13.5px] font-medium tracking-widest text-ink shadow-xs">{team.invite_code}</code>
+          <button type="button" className="min-h-11 sm:min-h-8 rounded-md px-2 text-[13px] font-medium text-brand transition-colors hover:bg-surface hover:underline" onClick={() => copy(team.invite_code, 'Kod')}>Kopyala</button>
           <ConfirmButton size="sm" variant="ghost" confirmText="Eski kod çalışmaz olur, emin misin?"
             onConfirm={() => { rpc('regenerate_invite', { t: team.id }, 'Yeni davet kodu oluşturuldu'); }}>
             <RefreshCw className="size-3.5" />Kodu yenile
@@ -76,10 +76,10 @@ export function TeamTab({ isNew }: { isNew?: boolean }) {
         {[...members].sort((a, b) => (a.role === b.role ? 0 : a.role === 'captain' ? -1 : 1)).map(m => {
           const p = profiles[m.user_id];
           return (
-            <li key={m.user_id} className="flex items-center gap-3 py-2.5">
+            <li key={m.user_id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
               <Avatar name={p?.display_name ?? '?'} color={p?.avatar_color} size={34} />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[14px] font-medium">{p?.display_name ?? 'Üye'}{m.user_id === uid && <span className="text-muted"> (sen)</span>}</p>
+                <p className="truncate text-[14px] font-medium text-ink">{p?.display_name ?? 'Üye'}{m.user_id === uid && <span className="text-muted"> (sen)</span>}</p>
                 <p className="text-xs text-muted">{new Date(m.joined_at).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })} katıldı</p>
               </div>
               {m.role === 'captain' && <Badge tone="brand"><Crown className="size-3" />Kaptan</Badge>}

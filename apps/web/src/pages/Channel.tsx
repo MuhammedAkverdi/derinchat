@@ -73,18 +73,25 @@ export function ChannelPage() {
     return true;
   }
 
+  async function deleteMessage(msgId: string) {
+    const { error } = await supabase.from('channel_messages').delete().eq('id', msgId).eq('user_id', uid);
+    if (error) { toast(errText(error), 'error'); return; }
+    setMsgs(l => l?.filter(m => m.id !== msgId) ?? null);
+  }
+
   return (
     <>
       <PageHeader
         icon={<Hash className="size-[18px]" />}
         title={channel.name}
-        subtitle={channel.topic || `${members.length} üye`}
+        subtitle={channel.topic?.trim() || undefined}
         actions={
           <button
             type="button"
             onClick={() => setMembersOpen(true)}
             aria-label="Kanal üyelerini göster"
-            className="inline-flex min-h-11 sm:min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+            title="Üyeler"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line/70 bg-surface px-2.5 text-[13px] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-ink md:min-h-9"
           >
             <Users className="size-4" />
             <span className="tabular-nums">{members.length}</span>
@@ -93,17 +100,23 @@ export function ChannelPage() {
       />
       <OfflineBanner />
       {msgs === null ? <MessageListSkeleton /> : (
-        <MessageList messages={chat} highlightId={highlightId} resetKey={channel.id} footer={jobs.length ? <Typing label="DerinAI cevap yazıyor" /> : null}
+        <MessageList
+          messages={chat}
+          highlightId={highlightId}
+          resetKey={channel.id}
+          onDelete={deleteMessage}
+          footer={jobs.length ? <Typing label="DerinAI cevap yazıyor" /> : null}
           empty={
             <div className="fade-in mx-auto my-auto max-w-md py-12 text-center">
               <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-brand-soft text-brand"><Hash className="size-6" /></div>
               <h2 className="mt-4 text-xl font-semibold tracking-[-0.015em]">#{channel.name} kanalına hoş geldin</h2>
               <p className="mt-2 text-sm text-muted">Takımınla burada yazış. Yardım gerektiğinde mesajında DerinAI&apos;ı etiketleyebilirsin.</p>
-              <div className="mt-4 rounded-xl border border-line bg-surface px-4 py-3 text-left text-[13px] text-muted shadow-card">
+              <div className="mt-4 rounded-xl border border-line bg-surface px-4 py-3 text-left text-[13px] text-muted">
                 <span className="font-semibold text-brand">@derinai</span> yazarak özet, fikir veya yapılacak iş çıkarmasını isteyebilirsin.
               </div>
             </div>
-          } />
+          }
+        />
       )}
       <Composer onSend={send} placeholder={`#${channel.name} kanalına yaz · AI için @derinai`} mentions={mentions} voiceContext="channel" autoFocus />
       <Modal open={membersOpen} onClose={() => setMembersOpen(false)} title={`#${channel.name} üyeleri (${members.length})`}>

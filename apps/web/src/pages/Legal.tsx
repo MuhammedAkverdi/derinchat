@@ -20,11 +20,11 @@ function LegalLayout({ active, title, updated, children }: {
   return (
     <div className="min-h-full bg-bg text-ink">
       <header className="sticky top-0 z-10 border-b border-line bg-surface/90 backdrop-blur">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-5 py-3.5">
-          <Link to={backTo} className="inline-flex items-center gap-2 hover:opacity-90">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-5 py-3">
+          <Link to={backTo} className="inline-flex min-h-11 items-center gap-2 hover:opacity-90 sm:min-h-9">
             <Logo size={24} />
           </Link>
-          <Link to={backTo} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink">
+          <Link to={backTo} className="inline-flex min-h-11 items-center gap-1.5 rounded-[10px] px-2.5 text-[13px] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-ink sm:min-h-9">
             <ArrowLeft className="size-4" />
             {backLabel}
           </Link>
@@ -34,23 +34,23 @@ function LegalLayout({ active, title, updated, children }: {
       <main className="mx-auto max-w-3xl px-5 py-8">
         <nav className="mb-6 flex flex-wrap gap-2" aria-label="Yasal metinler">
           <Link to="/gizlilik" className={cx(
-            'inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-[13.5px] font-medium transition-colors',
-            active === 'gizlilik' ? 'border-brand bg-brand-soft text-brand' : 'border-line bg-surface text-muted hover:bg-surface-2 hover:text-ink',
+            'inline-flex min-h-11 items-center gap-2 rounded-[10px] border px-3.5 py-2 text-[13.5px] font-medium transition-colors sm:min-h-10',
+            active === 'gizlilik' ? 'border-brand/30 bg-brand-soft text-brand' : 'border-line bg-surface text-muted hover:bg-surface-2 hover:text-ink',
           )}>
             <Shield className="size-4" />
             Gizlilik Politikası
           </Link>
           <Link to="/kvkk" className={cx(
-            'inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-[13.5px] font-medium transition-colors',
-            active === 'kvkk' ? 'border-brand bg-brand-soft text-brand' : 'border-line bg-surface text-muted hover:bg-surface-2 hover:text-ink',
+            'inline-flex min-h-11 items-center gap-2 rounded-[10px] border px-3.5 py-2 text-[13.5px] font-medium transition-colors sm:min-h-10',
+            active === 'kvkk' ? 'border-brand/30 bg-brand-soft text-brand' : 'border-line bg-surface text-muted hover:bg-surface-2 hover:text-ink',
           )}>
             <FileText className="size-4" />
             KVKK Aydınlatma Metni
           </Link>
         </nav>
 
-        <article className="rounded-xl border border-line bg-surface p-6 sm:p-8">
-          <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+        <article className="rounded-2xl border border-line bg-surface p-6 shadow-card sm:p-8">
+          <h1 className="text-2xl font-bold tracking-[-0.02em] text-ink">{title}</h1>
           <p className="mt-1 text-xs text-muted">Son güncelleme: {updated}</p>
 
           <div className="mt-6 space-y-6 text-[14.5px] leading-relaxed text-ink">

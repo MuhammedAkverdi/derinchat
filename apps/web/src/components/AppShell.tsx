@@ -1,15 +1,13 @@
 // Uygulama iskeleti: sol menü, sayfa, isteğe bağlı sağ todo paneli
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Sparkles, Hash, CheckSquare, Settings, Plus, Menu as MenuIcon, PanelRightOpen, PanelRightClose, LogOut, Moon, Sun, Monitor, MessageSquare, MessageSquarePlus, Search, X, Keyboard, Brain, Zap } from 'lucide-react';
+import { Sparkles, Hash, CheckSquare, Settings, Plus, Menu as MenuIcon, LogOut, Moon, Sun, Monitor, MessageSquare, MessageSquarePlus, Search, X, Keyboard, Brain, Zap } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useApp } from '../state/app';
 import { cx } from '../lib/format';
 import { applyTheme, getTheme, isDarkResolved, useTheme } from '../lib/theme';
 import { SHORTCUTS, filterQuickSwitchItems, formatShortcutKeys, isMacPlatform, matchShortcut, type QuickSwitchActionId, type QuickSwitchItem } from '../lib/shortcuts';
-import { groupConversationsByDate } from '../lib/sidebar';
 import { Avatar, IconButton, Menu, MenuItem, Modal, useFocusTrap } from './ui';
-import { Logo } from './Brand';
 import { TodoPanel } from './TodoPanel';
 import { NewChannelModal } from './NewChannelModal';
 import { FeedbackModal } from './FeedbackModal';
@@ -103,7 +101,7 @@ export function AppShell() {
   return (
     <ShellCtx.Provider value={{ panelOpen, togglePanel, openNav: () => setNavOpen(true), openQuick, openFeedback }}>
       <div className="flex h-dvh overflow-hidden">
-        <aside className="hidden w-[264px] shrink-0 md:flex"><Sidebar onOpenHelp={openHelp} /></aside>
+        <aside className="hidden w-[240px] shrink-0 md:flex"><Sidebar onOpenHelp={openHelp} /></aside>
         {navOpen && (
           <div className="fixed inset-0 z-40 flex md:hidden" onClick={closeNav}>
             <div ref={drawerRef} role="dialog" aria-modal="true" aria-label="Gezinme menüsü" tabIndex={-1}
@@ -146,26 +144,38 @@ export function AppShell() {
 
 /** Sayfa başlığı: menü butonu (telefon), başlık, sağda eylemler ve todo paneli düğmesi */
 export function PageHeader({ title, subtitle, icon, actions, noPanelToggle }: { title: ReactNode; subtitle?: ReactNode; icon?: ReactNode; actions?: ReactNode; noPanelToggle?: boolean }) {
+  const { todos } = useApp();
   const { panelOpen, togglePanel, openNav, openQuick } = useShell();
+  const openCount = todos.filter(t => !t.done).length;
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-3 md:px-5">
-      <IconButton label="Menüyü aç" className="md:hidden" onClick={openNav}><MenuIcon className="size-5" /></IconButton>
+    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-4 md:px-6">
+      <IconButton type="button" label="Menüyü aç" className="md:hidden" onClick={openNav}><MenuIcon className="size-5" /></IconButton>
       {icon && <span className="text-muted">{icon}</span>}
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-[16px] font-semibold tracking-[-0.01em]">{title}</h1>
+        <h1 className="truncate text-[16px] font-semibold tracking-[-0.01em] text-ink">{title}</h1>
         {subtitle && <p className="truncate text-xs text-muted">{subtitle}</p>}
       </div>
       {actions}
-      <IconButton label="Hızlı geçiş" className="lg:hidden" onClick={openQuick}><Search className="size-[18px]" /></IconButton>
+      <IconButton type="button" label="Hızlı geçiş" className="lg:hidden" onClick={openQuick}><Search className="size-[18px]" /></IconButton>
       {!noPanelToggle && (
-        <span className="hidden lg:block">
-          <IconButton label={panelOpen ? 'Todo panelini kapat' : 'Todo panelini aç'} active={panelOpen} onClick={togglePanel}>
-            {panelOpen ? <PanelRightClose className="size-[18px]" /> : <PanelRightOpen className="size-[18px]" />}
-          </IconButton>
-        </span>
+        <button
+          type="button"
+          onClick={togglePanel}
+          aria-pressed={panelOpen}
+          aria-label={panelOpen ? 'Görevler panelini kapat' : 'Görevler panelini aç'}
+          className={cx(
+            'hidden lg:inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors',
+            panelOpen ? 'bg-brand-soft text-brand' : 'bg-surface-2 text-muted hover:text-ink',
+          )}
+        >
+          <CheckSquare className="size-3.5 shrink-0" />
+          <span>Görevler</span>
+          <span aria-hidden="true">·</span>
+          <span className="tabular-nums">{openCount}</span>
+        </button>
       )}
       {!noPanelToggle && (
-        <NavLink to="/todo" aria-label="Todo listesi" title="Todo listesi" className="inline-flex size-11 items-center justify-center rounded-lg text-muted hover:bg-surface-2 md:size-9 lg:hidden">
+        <NavLink to="/todo" aria-label="Görevler" title="Görevler" className="inline-flex size-11 items-center justify-center rounded-[10px] text-muted transition-colors hover:bg-surface-2 hover:text-ink md:size-9 lg:hidden">
           <CheckSquare className="size-[18px]" />
         </NavLink>
       )}
@@ -174,78 +184,87 @@ export function PageHeader({ title, subtitle, icon, actions, noPanelToggle }: { 
 }
 
 function Sidebar({ onClose, onOpenHelp }: { onClose?: () => void; onOpenHelp: () => void }) {
-  const { team, me, role, channels, conversations, todos, unread, aiStatus, session } = useApp();
+  const { team, me, role, isAppAdmin, channels, conversations, todos, unread, aiStatus } = useApp();
   const { openQuick, openFeedback } = useShell();
   const nav = useNavigate();
-  const sidebarId = useId();
+  const convHeadingId = useId();
   const [newChannel, setNewChannel] = useState(false);
   const [showAllConvs, setShowAllConvs] = useState(false);
   const openCount = todos.filter(t => !t.done).length;
-  const convGroups = useMemo(() => {
-    const visible = showAllConvs ? conversations : conversations.slice(0, 12);
-    return groupConversationsByDate(visible);
-  }, [conversations, showAllConvs]);
-  const item = ({ isActive }: { isActive: boolean }) =>
-    cx('flex min-h-11 md:min-h-9 md:h-9 items-center gap-2.5 rounded-lg px-2.5 text-[14px] transition-colors', isActive ? 'bg-sidebar-2 text-white' : 'text-sidebar-text hover:bg-white/5 hover:text-white');
-
-  const statusText = aiStatus?.online
-    ? (aiStatus.main?.kind === 'vertex' ? 'DerinAI · Vertex AI (7/24)' : 'DerinAI çevrimiçi')
-    : 'DerinAI bağlı değil';
-  const aiStatusContent = (
-    <>
-      <span className={cx('size-2 shrink-0 rounded-full', aiStatus?.online ? 'bg-emerald-400' : 'bg-zinc-500')} />
-      <span className="truncate">{statusText}</span>
-    </>
+  const visibleConvs = useMemo(
+    () => (showAllConvs ? conversations : conversations.slice(0, 5)),
+    [conversations, showAllConvs],
   );
+  const navItem = ({ isActive }: { isActive: boolean }) =>
+    cx(
+      'flex min-h-11 md:min-h-9 md:h-9 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] transition-colors',
+      isActive ? 'bg-brand-soft font-medium text-brand' : 'text-sidebar-text hover:bg-surface/80 hover:text-ink',
+    );
 
   return (
-    <div className="flex w-full flex-col bg-sidebar text-sidebar-text">
-      <div className="flex h-14 items-center justify-between px-4">
-        <Logo light size={24} />
-        {onClose && <button aria-label="Kapat" onClick={onClose} className="inline-flex size-11 items-center justify-center rounded-lg hover:bg-white/10 md:size-9"><X className="size-5" /></button>}
-      </div>
-      <div className="px-3 pb-2">
-        <div className="rounded-lg bg-white/5 px-3 py-2">
-          <p className="truncate text-[13.5px] font-semibold text-white">{team?.name}</p>
-          <p className="text-xs">{role === 'captain' ? 'Kaptan' : 'Üye'}</p>
+    <div className="flex w-full flex-col border-r border-line bg-sidebar text-sidebar-text">
+      <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-line/70 px-3">
+        <img src="/derinmavi-emblem.png" alt="DerinChat" className="size-7 shrink-0 rounded-lg object-contain" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[13.5px] font-semibold leading-tight text-ink">{team?.name || 'DerinChat'}</p>
+          <p className="truncate text-[11.5px] leading-tight text-muted">{role === 'captain' ? 'Kaptan' : 'Üye'}</p>
         </div>
         <button
           type="button"
           onClick={openQuick}
-          className="mt-2 flex min-h-11 md:min-h-9 md:h-9 w-full items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-2.5 text-[13px] text-sidebar-text/90 transition-colors hover:bg-white/10 hover:text-white"
+          aria-label="Hızlı geçiş"
+          title="Hızlı geçiş"
+          className="inline-flex min-h-11 md:min-h-8 shrink-0 items-center gap-1 rounded-lg border border-line bg-surface px-2 text-[11.5px] font-medium text-muted shadow-card transition-colors hover:bg-surface-2 hover:text-ink"
         >
-          <Search className="size-3.5 shrink-0 opacity-75" />
-          <span className="flex-1 truncate text-left">Hızlı geçiş…</span>
-          <kbd className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-sidebar-text/85">
-            {isMacPlatform() ? '⌘K' : 'Ctrl K'}
-          </kbd>
+          <Search className="size-3.5 shrink-0" />
+          <kbd className="font-mono text-[11px] tabular-nums">{isMacPlatform() ? '⌘K' : 'Ctrl K'}</kbd>
         </button>
+        {onClose && (
+          <button
+            type="button"
+            aria-label="Kapat"
+            onClick={onClose}
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface/80 hover:text-ink md:hidden"
+          >
+            <X className="size-5" />
+          </button>
+        )}
       </div>
 
-      <nav className="scroll-thin flex-1 overflow-y-auto px-3 pb-3">
-        <NavLink to="/ai" end className={item}><Sparkles className="size-4" /><span className="flex-1">Yeni sohbet</span><Plus className="size-3.5 opacity-70" /></NavLink>
-        {convGroups.length > 0 && (
-          <div className="mt-1 space-y-0.5">
-            {convGroups.map((group, gi) => {
-              const groupId = `${sidebarId}-cg-${gi}`;
-              return (
-                <div key={group.label} role="group" aria-labelledby={groupId}>
-                  <div id={groupId} className="px-2.5 pt-2.5 pb-1 text-[11px] font-medium text-sidebar-text/75">{group.label}</div>
-                  <div className="space-y-0.5">
-                    {group.items.map(c => (
-                      <NavLink key={c.id} to={`/ai/${c.id}`} className={({ isActive }) => cx('flex min-h-11 md:min-h-8 md:h-8 items-center gap-2 truncate rounded-lg px-2.5 text-[13px] transition-colors', isActive ? 'bg-sidebar-2 text-white' : 'hover:bg-white/5 hover:text-white')}>
-                        <MessageSquare className="size-3.5 shrink-0 opacity-60" /><span className="truncate">{c.title || 'Adsız sohbet'}</span>
-                      </NavLink>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-            {conversations.length > 12 && (
+      <nav className="scroll-thin flex-1 overflow-y-auto px-2.5 py-3">
+        <NavLink to="/ai" end className={navItem}>
+          <Sparkles className="size-4 shrink-0" />
+          <span className="flex-1 truncate">Yeni sohbet</span>
+          <Plus className="size-3.5 shrink-0 opacity-70" />
+        </NavLink>
+
+        {visibleConvs.length > 0 && (
+          <div role="group" aria-labelledby={convHeadingId} className="mt-4">
+            <div id={convHeadingId} className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted">
+              Son sohbetler
+            </div>
+            <div className="space-y-0.5">
+              {visibleConvs.map(c => (
+                <NavLink
+                  key={c.id}
+                  to={`/ai/${c.id}`}
+                  className={({ isActive }) =>
+                    cx(
+                      'flex min-h-11 md:min-h-8 md:h-8 items-center gap-2 truncate rounded-lg px-2.5 text-[13px] transition-colors',
+                      isActive ? 'bg-surface font-medium text-ink shadow-xs' : 'text-sidebar-text hover:bg-surface/80 hover:text-ink',
+                    )
+                  }
+                >
+                  <MessageSquare className="size-3.5 shrink-0 opacity-60" />
+                  <span className="truncate">{c.title || 'Adsız sohbet'}</span>
+                </NavLink>
+              ))}
+            </div>
+            {conversations.length > 5 && (
               <button
                 type="button"
                 onClick={() => setShowAllConvs(v => !v)}
-                className="mt-1 flex min-h-11 md:min-h-8 md:h-8 w-full items-center rounded-lg px-2.5 text-[12.5px] font-medium text-sidebar-text/80 transition-colors hover:bg-white/5 hover:text-white"
+                className="mt-0.5 flex min-h-11 md:min-h-8 md:h-8 w-full items-center rounded-lg px-2.5 text-[12.5px] font-medium text-muted transition-colors hover:bg-surface/80 hover:text-ink"
               >
                 {showAllConvs ? 'Daha az göster' : `Tümünü göster (${conversations.length})`}
               </button>
@@ -253,59 +272,88 @@ function Sidebar({ onClose, onOpenHelp }: { onClose?: () => void; onOpenHelp: ()
           </div>
         )}
 
-        <div className="mt-5 mb-1 flex items-center justify-between px-2.5 text-[11.5px] font-semibold uppercase tracking-wide text-sidebar-text/75">
+        <div className="mt-5 mb-1 flex items-center justify-between px-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
           <span>Kanallar</span>
-          {role === 'captain' && <button aria-label="Kanal ekle" title="Kanal ekle" onClick={() => setNewChannel(true)} className="flex size-11 md:size-8 items-center justify-center rounded-md hover:bg-white/10 hover:text-white"><Plus className="size-3.5" /></button>}
+          {role === 'captain' && (
+            <button
+              type="button"
+              aria-label="Kanal ekle"
+              title="Kanal ekle"
+              onClick={() => setNewChannel(true)}
+              className="flex size-11 md:size-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface/80 hover:text-ink"
+            >
+              <Plus className="size-3.5" />
+            </button>
+          )}
         </div>
-        {channels.map(c => (
-          <NavLink key={c.id} to={`/kanal/${c.name}`} className={item}>
-            <Hash className="size-4" /><span className={cx('flex-1 truncate', unread[c.id] ? 'font-semibold text-white' : '')}>{c.name}</span>
-            {!!unread[c.id] && <span className="rounded-full bg-brand-solid px-1.5 text-[11px] font-semibold tabular-nums text-white">{unread[c.id]}</span>}
-          </NavLink>
-        ))}
+        <div className="space-y-0.5">
+          {channels.map(c => (
+            <NavLink key={c.id} to={`/kanal/${c.name}`} className={navItem}>
+              <Hash className="size-4 shrink-0 opacity-75" />
+              <span className={cx('flex-1 truncate', unread[c.id] ? 'font-semibold text-ink' : '')}>{c.name}</span>
+              {!!unread[c.id] && (
+                <span className="rounded-full bg-brand-solid px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums text-white">
+                  {unread[c.id]}
+                </span>
+              )}
+            </NavLink>
+          ))}
+        </div>
 
-        <div className="mt-5 space-y-0.5">
-          <NavLink to="/todo" className={item}><CheckSquare className="size-4" /><span className="flex-1">Todo</span>{openCount > 0 && <span className="text-xs tabular-nums">{openCount}</span>}</NavLink>
-          <NavLink to="/geri-bildirim" className={item}><MessageSquarePlus className="size-4" />Geri bildirim</NavLink>
-          <NavLink to="/ayarlar" className={item}><Settings className="size-4" />Ayarlar</NavLink>
+        <div className="mt-5">
+          <NavLink to="/todo" className={navItem}>
+            <CheckSquare className="size-4 shrink-0" />
+            <span className="flex-1 truncate">Görevler</span>
+            {openCount > 0 && <span className="text-xs font-medium tabular-nums text-muted">{openCount}</span>}
+          </NavLink>
         </div>
       </nav>
 
-      <button
-        type="button"
-        onClick={openFeedback}
-        className="mx-3 mb-1 flex min-h-11 md:min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] text-sidebar-text/85 transition-colors hover:bg-white/5 hover:text-white"
-      >
-        <MessageSquarePlus className="size-4 shrink-0" />
-        <span>Hızlı geri bildirim</span>
-      </button>
-
-      {role === 'captain' ? (
-        <button type="button" onClick={() => nav('/ayarlar/ai')} aria-label={`${statusText} — bağlayıcı ayarlarını aç`} title="Bağlayıcı ayarlarını aç" className="mx-3 mb-2 flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12.5px] transition-colors hover:bg-white/5 hover:text-white">
-          {aiStatusContent}
-        </button>
-      ) : (
-        <div role="status" className="mx-3 mb-2 flex items-center gap-2 rounded-lg px-2.5 py-2 text-[12.5px] text-sidebar-text/80">
-          {aiStatusContent}
+      <div className="flex items-center gap-1 border-t border-line p-2.5">
+        <div className="min-w-0 flex-1">
+          <Menu align="left" placement="up" trigger={(open, isOpen) => (
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={isOpen}
+              onClick={open}
+              className="flex min-h-11 md:min-h-10 w-full items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-surface/80"
+            >
+              <Avatar name={me?.display_name || '?'} color={me?.avatar_color} size={30} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-medium text-ink">{me?.display_name || 'Kullanıcı'}</span>
+                <span className="flex items-center gap-1.5 truncate text-[11.5px] text-muted">
+                  <span className={cx('size-1.5 shrink-0 rounded-full', aiStatus?.online ? 'bg-ok-solid' : 'bg-muted/50')} />
+                  <span className="truncate">{aiStatus?.online ? 'DerinAI · Çevrimiçi' : 'Bağlı değil'}</span>
+                </span>
+              </span>
+            </button>
+          )}>
+            {close => (<>
+              <MenuItem onClick={() => { close(); nav('/ayarlar'); }}><Settings className="size-4" />Ayarlar</MenuItem>
+              <MenuItem onClick={() => { close(); openFeedback(); }}><MessageSquarePlus className="size-4" />Geri bildirim gönder</MenuItem>
+              <MenuItem onClick={() => { close(); nav('/geri-bildirim'); }}><MessageSquare className="size-4" />{isAppAdmin ? 'Yönetim kutusu' : 'Geri bildirimlerim'}</MenuItem>
+              <div role="separator" className="my-1 border-t border-line" />
+              <ThemeItems close={close} />
+              <div role="separator" className="my-1 border-t border-line" />
+              <MenuItem onClick={() => { close(); onOpenHelp(); }}><Keyboard className="size-4" />Klavye kısayolları</MenuItem>
+              <MenuItem danger onClick={() => supabase.auth.signOut()}><LogOut className="size-4" />Çıkış yap</MenuItem>
+            </>)}
+          </Menu>
         </div>
-      )}
-
-      <div className="border-t border-white/10 p-3">
-        <Menu align="left" placement="up" trigger={(open, isOpen) => (
-          <button type="button" aria-haspopup="menu" aria-expanded={isOpen} onClick={open} className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left hover:bg-white/5">
-            <Avatar name={me?.display_name || '?'} color={me?.avatar_color} size={30} />
-            <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-medium text-white">{me?.display_name}</span><span className="block truncate text-xs">{session?.user.email}</span></span>
-          </button>
-        )}>
-          {close => (<>
-            <ThemeItems close={close} />
-            <div role="separator" className="my-1 border-t border-line" />
-            <MenuItem onClick={() => { close(); openFeedback(); }}><MessageSquarePlus className="size-4" />Geri bildirim gönder</MenuItem>
-            <MenuItem onClick={() => { close(); onOpenHelp(); }}><Keyboard className="size-4" />Klavye kısayolları</MenuItem>
-            <MenuItem onClick={() => { close(); nav('/ayarlar/profil'); }}><Settings className="size-4" />Profil ayarları</MenuItem>
-            <MenuItem danger onClick={() => supabase.auth.signOut()}><LogOut className="size-4" />Çıkış yap</MenuItem>
-          </>)}
-        </Menu>
+        <NavLink
+          to="/ayarlar"
+          aria-label="Ayarlar"
+          title="Ayarlar"
+          className={({ isActive }) =>
+            cx(
+              'inline-flex size-11 md:size-8 shrink-0 items-center justify-center rounded-lg transition-colors',
+              isActive ? 'bg-brand-soft text-brand' : 'text-muted hover:bg-surface/80 hover:text-ink',
+            )
+          }
+        >
+          <Settings className="size-4" />
+        </NavLink>
       </div>
       <NewChannelModal open={newChannel} onClose={() => setNewChannel(false)} />
     </div>
@@ -448,6 +496,7 @@ function QuickSwitchModal({ open, onClose, onTogglePanel, onOpenHelp, onOpenFeed
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
         <input
           ref={inputRef}
+          name="quick-switch-search"
           role="combobox"
           aria-label="Sohbet, kanal veya eylem ara"
           aria-autocomplete="list"

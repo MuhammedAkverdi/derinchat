@@ -91,18 +91,20 @@ export function AuthPage() {
   };
 
   return (
-    <div className="grid min-h-full lg:grid-cols-[1.05fr_1fr]">
+    <div className="grid min-h-full bg-bg text-ink lg:grid-cols-[1.05fr_1fr]">
       <BrandPanel />
-      <main className="flex items-center justify-center px-5 py-10">
-        <div className="w-full max-w-[380px]">
+      <main className="flex items-center justify-center bg-bg px-5 py-10 sm:px-8">
+        <div className="w-full max-w-[388px]">
           <div className="mb-8 lg:hidden"><Logo /></div>
-          <h1 className="text-[26px] font-bold tracking-tight">{titles[mode][0]}</h1>
-          {titles[mode][1] && <p className="mt-1 text-sm text-muted">{titles[mode][1]}</p>}
+          <h1 className="text-[26px] font-bold tracking-[-0.02em] text-ink">{titles[mode][0]}</h1>
+          {titles[mode][1] && <p className="mt-1.5 text-sm text-muted">{titles[mode][1]}</p>}
 
           {mode === 'sent' ? (
-            <div className="mt-6 rounded-xl border border-line bg-surface p-5 shadow-card fade-in">
-              <MailCheck className="size-6 text-brand" />
-              <p className="mt-3 text-sm">{sentText}</p>
+            <div className="mt-6 rounded-2xl border border-line bg-surface p-6 shadow-card fade-in">
+              <div className="flex size-10 items-center justify-center rounded-xl bg-brand-soft text-brand">
+                <MailCheck className="size-5" />
+              </div>
+              <p className="mt-4 text-sm leading-relaxed text-ink">{sentText}</p>
               <Button variant="secondary" className="mt-5 w-full" onClick={() => switchMode('login')}>Girişe dön</Button>
             </div>
           ) : (
@@ -143,7 +145,7 @@ export function AuthPage() {
                   </span>
                 </label>
               )}
-              {err && <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[13px] text-danger">{err}</p>}
+              {err && <p role="alert" className="rounded-[10px] border border-danger/20 bg-danger-soft px-3.5 py-2.5 text-[13px] text-danger">{err}</p>}
               <Button type="submit" loading={busy} disabled={googleBusy || (mode === 'register' && !consent)} className="w-full">
                 {{ login: 'Giriş yap', register: 'Hesap oluştur', forgot: 'Bağlantı gönder', reset: 'Şifreyi kaydet', sent: '' }[mode]}
               </Button>

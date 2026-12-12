@@ -20,7 +20,7 @@ const ACTION_META: Record<MemoryReviewAction, { label: string; tone: 'brand' | '
 function ReviewProposalPreview({ item, targetNote }: { item: MemoryReviewItem; targetNote?: MemoryNote }) {
   if (item.action === 'add_todo') {
     return item.proposed_todo_text ? (
-      <div className="mt-2 rounded-lg border border-ok/25 bg-ok-soft/40 px-3 py-2 text-[13px] text-ink break-words">
+      <div className="mt-2 rounded-lg bg-ok-soft/50 px-3 py-2 text-[13px] text-ink break-words">
         <span className="font-medium text-ok">Önerilen görev: </span>
         {item.proposed_todo_text}
       </div>
@@ -29,7 +29,7 @@ function ReviewProposalPreview({ item, targetNote }: { item: MemoryReviewItem; t
 
   if (item.action === 'review_clear') {
     return (
-      <div className="mt-2 rounded-lg bg-surface-2 px-3 py-2 text-[13px] text-ink break-words">
+      <div className="mt-2 rounded-lg bg-surface/80 px-3 py-2 text-[13px] text-ink break-words">
         {item.proposed_review_at ? `Yeni gözden geçirme tarihi: ${item.proposed_review_at}` : 'Gözden geçirme tarihi kaldırılacak'}
       </div>
     );
@@ -43,7 +43,7 @@ function ReviewProposalPreview({ item, targetNote }: { item: MemoryReviewItem; t
     !!item.proposed_review_at;
 
   return (
-    <div className="mt-2 rounded-lg border border-line bg-surface-2/70 p-3 text-[13px] min-w-0">
+    <div className="mt-2 rounded-lg bg-surface/80 p-3 text-[13px] min-w-0">
       {targetNote?.body && (
         <p className="mb-2 border-b border-line/70 pb-2 text-[12px] text-muted break-words line-clamp-3">
           <span className="font-medium text-ink/75">Mevcut içerik: </span>
@@ -64,12 +64,12 @@ function ReviewProposalPreview({ item, targetNote }: { item: MemoryReviewItem; t
       {hasMeta && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px]">
           {item.proposed_review_at && (
-            <span className="inline-flex items-center gap-1 rounded-md bg-surface px-1.5 py-0.5 text-muted">
+            <span className="inline-flex items-center gap-1 rounded-md bg-surface-2 px-1.5 py-0.5 text-muted">
               <Calendar className="size-3" />Gözden geçirme: {item.proposed_review_at}
             </span>
           )}
           {item.proposed_aliases?.map(a => (
-            <span key={a} className="rounded-md bg-surface px-1.5 py-0.5 text-muted break-words">Takma ad: {a}</span>
+            <span key={a} className="rounded-md bg-surface-2 px-1.5 py-0.5 text-muted break-words">Takma ad: {a}</span>
           ))}
           {item.proposed_tags?.map(t => (
             <span key={t} className="text-brand break-words">#{t}</span>
@@ -248,16 +248,16 @@ export function MemoryTab() {
       ) : undefined}
     >
       {isCaptain && review && (
-        <div className="mb-4 min-w-0">
+        <div className="mb-5 min-w-0">
           {(review.status === 'queued' || review.status === 'running') && !isReviewStale && (
-            <div className="flex items-center gap-3 rounded-xl border border-line bg-surface-2/60 p-3.5 text-sm text-ink min-w-0">
+            <div className="flex items-center gap-3 rounded-xl bg-surface-2/70 p-3.5 text-sm text-ink min-w-0">
               <Spinner className="shrink-0" />
               <span className="break-words">DerinAI ortak hafıza notlarını ve açık görevleri inceliyor…</span>
             </div>
           )}
 
           {(review.status === 'queued' || review.status === 'running') && isReviewStale && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warn/30 bg-warn-soft/40 p-3.5 text-sm min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-warn-soft/55 p-3.5 text-sm min-w-0">
               <p className="min-w-0 flex-1 text-ink break-words">
                 Önceki hafıza taraması zaman aşımına uğradı veya yanıt alınamadı.
               </p>
@@ -266,7 +266,7 @@ export function MemoryTab() {
           )}
 
           {review.status === 'error' && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/30 bg-danger-soft/40 p-3.5 text-sm min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-danger-soft/55 p-3.5 text-sm min-w-0">
               <p className="min-w-0 flex-1 text-danger break-words">
                 {review.error || 'Rüya incelemesi tamamlanamadı.'}
               </p>
@@ -275,7 +275,7 @@ export function MemoryTab() {
           )}
 
           {review.status === 'done' && pendingItems.length > 0 && (
-            <div className="rounded-xl border border-line bg-surface-2/40 p-3.5 min-w-0">
+            <div className="space-y-2.5 min-w-0">
               <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
                 <div className="min-w-0 flex-1">
                   <p className="text-[14px] font-semibold text-ink break-words">
@@ -288,7 +288,7 @@ export function MemoryTab() {
                 <Badge tone="brand">{pendingItems.length} bekleyen öneri</Badge>
               </div>
 
-              <ul className="mt-3 grid gap-2.5">
+              <ul className="space-y-2.5">
                 {pendingItems.map(item => {
                   const meta = ACTION_META[item.action];
                   const relatedIds = [...new Set([item.target_note_id, ...(item.secondary_note_ids ?? [])].filter((id): id is string => !!id))];
@@ -302,13 +302,13 @@ export function MemoryTab() {
                   const anyBusy = busyItemId !== null;
 
                   return (
-                    <li key={item.id} className="rounded-xl border border-line bg-surface p-3.5 min-w-0">
+                    <li key={item.id} className="rounded-xl border-l-[3px] border-brand-solid bg-surface-2/70 p-3.5 min-w-0">
                       <div className="flex flex-wrap items-start justify-between gap-2 min-w-0">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <Badge tone={meta.tone}>{meta.label}</Badge>
                             {relatedNotes.map(n => (
-                              <span key={n.id} className="rounded-md bg-surface-2 px-2 py-0.5 text-[12px] font-medium text-ink break-words">
+                              <span key={n.id} className="rounded-md bg-surface px-2 py-0.5 text-[12px] font-medium text-ink break-words">
                                 {n.title}
                               </span>
                             ))}
@@ -345,7 +345,7 @@ export function MemoryTab() {
           )}
 
           {review.status === 'done' && pendingItems.length === 0 && !dismissedPanel && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface-2/60 px-3.5 py-2.5 text-sm min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-2/70 px-3.5 py-2.5 text-sm min-w-0">
               <p className="min-w-0 flex-1 text-muted break-words">
                 {review.summary || 'Hafıza temiz görünüyor; bekleyen öneri yok.'}
               </p>
@@ -420,15 +420,15 @@ export function MemoryTab() {
           <EmptyState icon={<Brain className="size-6" />} title="Henüz not yok">DerinAI ile konuştukça kararlar, tercihler ve proje bilgileri burada birikir.</EmptyState>
         )
       ) : (
-        <ul className="mt-4 grid gap-2.5">
+        <ul className="mt-4 divide-y divide-line">
           {shown.map(n => {
             const canManage = n.user_id === session?.user.id || role === 'captain';
             return (
-              <li key={n.id} className="rounded-xl border border-line p-3.5">
+              <li key={n.id} className="py-3.5 first:pt-1 last:pb-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge tone={n.kind === 'decision' ? 'brand' : n.kind === 'core' ? 'ok' : 'neutral'}>{KIND_LABEL[n.kind] ?? n.kind}</Badge>
                   {isDue(n) && <Badge tone="warn">Gözden geçir · {n.review_at}</Badge>}
-                  <p className="font-semibold break-words">{n.title}</p>
+                  <p className="font-semibold text-ink break-words">{n.title}</p>
                   <span className="text-xs text-muted">{n.user_id ? (profiles[n.user_id]?.display_name ?? 'kişisel') : 'takım'} · {relative(n.updated_at)}</span>
                   {n.review_at && n.review_at > today && (
                     <span className="inline-flex items-center gap-1 text-xs text-muted"><Calendar className="size-3" />Gözden geçirme: {n.review_at}</span>

@@ -1,5 +1,5 @@
 // Tek todo satırı: işaretle, düzenle, ata, tarih ver, sil, kaynağa git
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, MoreHorizontal, Trash2, CalendarDays, UserRound, MessageSquareText, Pencil, Sparkles, Hash, Hand, Plus, Loader2 } from 'lucide-react';
 import { supabase, errText } from '../lib/supabase';
@@ -80,15 +80,17 @@ export function TodoItem({ todo: t, compact, highlight }: { todo: Todo; compact?
   const assignee = t.assignee_id ? profiles[t.assignee_id] : null;
   const authorP = author ? profiles[author] : null;
   const SourceIcon = t.source === 'ai_chat' ? Sparkles : t.source === 'team_chat' ? Hash : Hand;
+  const sourceTitle = t.source === 'ai_chat' ? 'DerinAI sohbetinden' : t.source === 'team_chat' ? '@derinai ile takım sohbetinden' : 'Elle eklendi';
+  const sourceLabel = canSeeAuthor && authorP ? (mine ? 'Sen' : authorP.display_name) : 'Takım';
   const canGoSource = Boolean(t.source_ref.channel_id || (t.source_ref.conversation_id && mine));
   const hasMenu = canGoSource || mine || canToggle;
 
   return (
     <li id={`todo-${t.id}`} className={cx(
-      'group flex items-start gap-2.5 rounded-xl border bg-surface shadow-card transition-[border-color,background-color,box-shadow,opacity] duration-150',
-      compact ? 'px-3 py-2.5' : 'px-3.5 py-3',
-      highlight ? 'border-brand ring-2 ring-brand/20' : 'border-line hover:border-brand/30',
-      t.done && 'bg-surface/75 opacity-85',
+      'group flex items-start gap-2.5 rounded-[10px] border bg-surface transition-[border-color,background-color] duration-150',
+      compact ? 'px-3 py-2' : 'px-3.5 py-2.5',
+      highlight ? 'border-brand ring-2 ring-brand/20' : 'border-line hover:border-brand/35',
+      t.done && 'bg-surface-2/40',
     )}>
       <button type="button" role="checkbox" aria-checked={t.done} disabled={!canToggle || toggling} aria-busy={toggling}
         onClick={toggleDone}
@@ -96,47 +98,65 @@ export function TodoItem({ todo: t, compact, highlight }: { todo: Todo; compact?
         title={canToggle ? undefined : 'Yalnızca ekleyen ya da atanan kişi işaretleyebilir'}
         className={cx('group/cb -ml-2 -mt-1.5 inline-flex size-11 sm:size-8 shrink-0 items-center justify-center rounded-lg focus-visible:outline-none', (!canToggle || toggling) && 'cursor-not-allowed opacity-50')}>
         <span className={cx(
-          'flex size-5 items-center justify-center rounded-md border-2 transition-colors group-focus-visible/cb:ring-2 group-focus-visible/cb:ring-brand/40',
-          t.done ? 'border-ok-solid bg-ok-solid text-white' : 'border-line bg-surface group-hover:border-brand/50',
+          'flex size-[18px] items-center justify-center rounded-[5px] border-[1.75px] transition-colors group-focus-visible/cb:ring-2 group-focus-visible/cb:ring-brand/40',
+          t.done ? 'border-ok-solid bg-ok-solid text-white opacity-75' : 'border-line bg-surface group-hover:border-brand/60',
         )}>
-          {t.done && <Check className="dc-check-pop size-3.5" strokeWidth={3} />}
+          {t.done && <Check className="dc-check-pop size-3" strokeWidth={3} />}
         </span>
       </button>
 
-      <div className="min-w-0 flex-1">
-        {editing ? (
-          <input name="todo-edit" aria-label="Todo metni" autoFocus value={text} onChange={e => setText(e.target.value)} maxLength={300}
-            onBlur={() => {
-              if (cancelEditRef.current) { cancelEditRef.current = false; return; }
-              setEditing(false);
-              if (text.trim() && text.trim() !== t.text) patch({ text: text.trim() });
-              else setText(t.text);
-            }}
-            onKeyDown={e => {
-              if (e.key === 'Enter') { e.preventDefault(); (e.currentTarget as HTMLInputElement).blur(); }
-              if (e.key === 'Escape') { cancelEditRef.current = true; setText(t.text); setEditing(false); }
-            }}
-            className="w-full rounded-md border border-brand bg-surface px-1.5 py-0.5 text-[14px] outline-none" />
-        ) : (
-          <p className={cx('text-[14px] leading-snug', t.done && 'text-muted line-through')} onDoubleClick={() => mine && setEditing(true)}>{t.text}</p>
-        )}
-        <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-muted">
-          <span className="inline-flex items-center gap-1" title={t.source === 'ai_chat' ? 'DerinAI sohbetinden' : t.source === 'team_chat' ? '@derinai ile takım sohbetinden' : 'Elle eklendi'}>
-            <SourceIcon className="size-3" />{canSeeAuthor && authorP ? (mine ? 'Sen' : authorP.display_name) : 'Takım'}
-          </span>
-          {!compact && <span>{relative(t.created_at)}</span>}
-          {due && !t.done && <span className={cx('inline-flex items-center gap-1', dueToneClass)}><CalendarDays className="size-3" />{due.text}</span>}
-          {assignee && <span className="inline-flex items-center gap-1"><Avatar name={assignee.display_name} color={assignee.avatar_color} size={14} />{assignee.display_name}</span>}
-          {canSeeAuthor && t.raw_text && !compact && <span className="truncate italic" title={t.raw_text}>“{t.raw_text}”</span>}
+      <div className={cx('min-w-0 flex-1 transition-opacity duration-150', t.done && 'opacity-65')}>
+        <div className={cx('flex gap-1.5', compact ? 'flex-col' : 'flex-col sm:flex-row sm:items-start sm:justify-between sm:gap-3')}>
+          <div className="min-w-0 flex-1">
+            {editing ? (
+              <input name="todo-edit" aria-label="Todo metni" autoFocus value={text} onChange={e => setText(e.target.value)} maxLength={300}
+                onBlur={() => {
+                  if (cancelEditRef.current) { cancelEditRef.current = false; return; }
+                  setEditing(false);
+                  if (text.trim() && text.trim() !== t.text) patch({ text: text.trim() });
+                  else setText(t.text);
+                }}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') { e.preventDefault(); (e.currentTarget as HTMLInputElement).blur(); }
+                  if (e.key === 'Escape') { cancelEditRef.current = true; setText(t.text); setEditing(false); }
+                }}
+                className="w-full rounded-md border border-brand bg-surface px-1.5 py-0.5 text-[14px] outline-none" />
+            ) : (
+              <p className={cx('text-[14px] leading-snug text-ink', t.done && 'text-muted line-through')} onDoubleClick={() => mine && setEditing(true)}>{t.text}</p>
+            )}
+            {canSeeAuthor && t.raw_text && !compact && (
+              <p className="mt-0.5 truncate text-[12px] italic text-muted" title={t.raw_text}>“{t.raw_text}”</p>
+            )}
+          </div>
+
+          <div className={cx('flex shrink-0 flex-wrap items-center gap-1.5 text-[11.5px] text-muted', !compact && 'sm:pt-0.5')}>
+            <span className="inline-flex items-center gap-1 rounded-md bg-surface-2 px-1.5 py-0.5 font-medium text-muted" title={`${sourceTitle} · ${relative(t.created_at)}`}>
+              <SourceIcon className="size-3 shrink-0" />
+              <span className="truncate max-w-[110px]">{sourceLabel}</span>
+            </span>
+            {due && !t.done && (
+              <span className={cx('inline-flex items-center gap-1', dueToneClass)}>
+                <CalendarDays className="size-3 shrink-0" />
+                {due.text}
+              </span>
+            )}
+            {assignee && (
+              <span className="inline-flex items-center gap-1 rounded-md bg-surface-2/80 px-1.5 py-0.5 text-ink" title={`Atanan: ${assignee.display_name}`}>
+                <Avatar name={assignee.display_name} color={assignee.avatar_color} size={16} />
+                {!compact && <span className="max-w-[96px] truncate">{assignee.display_name}</span>}
+              </span>
+            )}
+          </div>
         </div>
+
         {pickDate && (
           <div
             onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); setPickDate(false); } }}
-            className="fade-in mt-2.5 flex flex-wrap items-center gap-1.5 rounded-lg border border-line bg-surface-2/60 p-2"
+            className="fade-in mt-2.5 flex flex-wrap items-center gap-1.5 rounded-lg bg-surface-2/70 p-2"
           >
             {([['Bugün', 0], ['Yarın', 1], ['+7 gün', 7]] as const).map(([label, days]) => (
               <button key={label} type="button" onClick={() => { patch({ due_date: offsetDate(days) }); setPickDate(false); }}
-                className="min-h-11 sm:min-h-8 rounded-md border border-line bg-surface px-2.5 text-[12px] font-medium hover:border-brand/40 hover:bg-surface-2">
+                className="min-h-11 sm:min-h-8 rounded-md bg-surface px-2.5 text-[12px] font-medium text-ink shadow-xs transition-colors hover:bg-brand-soft hover:text-brand">
                 {label}
               </button>
             ))}
@@ -191,12 +211,13 @@ export function TodoItem({ todo: t, compact, highlight }: { todo: Todo; compact?
 }
 
 /** Hızlı todo ekleme satırı */
-export function AddTodo({ autoFocus, compact }: { autoFocus?: boolean; compact?: boolean }) {
+export function AddTodo({ autoFocus, compact, inputRef: externalRef }: { autoFocus?: boolean; compact?: boolean; inputRef?: RefObject<HTMLInputElement | null> }) {
   const { team, aiStatus } = useApp();
   const toast = useToast();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const internalRef = useRef<HTMLInputElement>(null);
+  const inputRef = externalRef ?? internalRef;
   const aiOffline = Boolean(aiStatus && !aiStatus.online);
   const voice = useVoiceRecorder({
     context: 'todo',
@@ -211,7 +232,7 @@ export function AddTodo({ autoFocus, compact }: { autoFocus?: boolean; compact?:
       requestAnimationFrame(() => inputRef.current?.focus());
     }
     prevVoiceStateRef.current = voice.state;
-  }, [voice.state]);
+  }, [voice.state, inputRef]);
   async function add() {
     if (!team || !text.trim() || busy) return;
     setBusy(true);
@@ -225,14 +246,14 @@ export function AddTodo({ autoFocus, compact }: { autoFocus?: boolean; compact?:
   }
   return (
     <form onSubmit={e => { e.preventDefault(); if (voice.state !== 'idle') return; add(); }}
-      className="flex items-center gap-2 rounded-xl border border-dashed border-line bg-surface px-3 py-1.5 transition-colors focus-within:border-brand focus-within:border-solid focus-within:ring-2 focus-within:ring-brand/15">
+      className="flex items-center gap-2 rounded-[10px] border border-dashed border-line bg-surface px-3 py-1.5 transition-colors focus-within:border-solid focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15">
       {voice.state !== 'idle' ? (
         <VoiceRecordingBar compact={compact} state={voice.state} elapsedMs={voice.elapsedMs} levels={voice.levels} onStop={voice.stop} onCancel={voice.cancel} />
       ) : (
         <>
           <Plus className="size-4 shrink-0 text-muted" aria-hidden="true" />
           <input ref={inputRef} name="new-todo" aria-label="Yeni todo ekle" value={text} onChange={e => setText(e.target.value)} autoFocus={autoFocus} disabled={busy} maxLength={300}
-            placeholder="Todo ekle ve Enter'a bas" className="min-h-10 sm:min-h-8 min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-muted/70" />
+            placeholder="Yeni görev ekle ve Enter'a bas" className="min-h-11 sm:min-h-8 min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-muted/75" />
           <VoiceButton compact state={voice.state} supported={voice.supported} disabled={busy} aiOffline={aiOffline} onStart={voice.start} />
           <button type="submit" disabled={!text.trim() || busy} aria-label="Todo ekle"
             className={cx(

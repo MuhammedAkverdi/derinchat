@@ -254,10 +254,10 @@ export function FeedbackModal({
             {isAppAdmin ? 'Yönetim kutusuna git' : 'Geri bildirimlerim'}
           </button>
           <div className="flex items-center gap-2">
-            <Button type="button" variant="secondary" onClick={handleClose} disabled={busy}>
+            <Button type="button" variant="secondary" onClick={handleClose} disabled={busy} className="min-h-11 md:min-h-9">
               Vazgeç
             </Button>
-            <Button type="submit" form={formId} loading={busy} disabled={!canSubmit}>
+            <Button type="submit" form={formId} loading={busy} disabled={!canSubmit} className="min-h-11 md:min-h-9">
               Gönder
             </Button>
           </div>
@@ -267,7 +267,7 @@ export function FeedbackModal({
       <form id={formId} onSubmit={handleSubmit} onPaste={handlePaste} className="grid gap-4">
         <div className="grid gap-1.5">
           <span className="text-[13px] font-medium text-ink">Tür</span>
-          <div role="group" aria-label="Geri bildirim türü" className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div role="group" aria-label="Geri bildirim türü" className="grid grid-cols-1 gap-1.5 rounded-xl bg-surface-2 p-1 sm:grid-cols-3">
             {FEEDBACK_KINDS.map((k) => {
               const Icon = KIND_ICON[k];
               const active = kind === k;
@@ -282,7 +282,7 @@ export function FeedbackModal({
                     'flex min-h-11 md:min-h-9 items-center justify-center gap-2 rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors',
                     active
                       ? 'bg-brand-solid text-white shadow-xs'
-                      : 'border border-line bg-surface text-ink hover:bg-surface-2',
+                      : 'text-muted hover:bg-surface/70 hover:text-ink',
                   )}
                 >
                   <Icon className="size-4 shrink-0" />
@@ -356,7 +356,7 @@ export function FeedbackModal({
             onDrop={handleDrop}
             className={cx(
               'flex flex-col items-center justify-between gap-3 rounded-xl border border-dashed px-4 py-3.5 text-center transition-colors sm:flex-row sm:text-left',
-              dragging ? 'border-brand bg-brand-soft/60' : 'border-line bg-surface-2/40',
+              dragging ? 'border-brand bg-brand-soft/60' : 'border-line bg-surface-2/60',
             )}
           >
             <div className="flex items-center gap-3">
@@ -416,7 +416,7 @@ export function FeedbackModal({
         </div>
 
         {meta && (
-          <p className="rounded-lg border border-line bg-surface-2/50 px-3 py-2 text-xs text-muted">
+          <p className="rounded-lg bg-surface-2/70 px-3 py-2 text-xs text-muted">
             Otomatik eklenen bilgi: {meta.route || loc.pathname} · {meta.viewport || '—'} · {themeLabel}
           </p>
         )}

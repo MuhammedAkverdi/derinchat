@@ -8,6 +8,7 @@ import {
   ListTodo,
   MessageSquare,
   MessageSquarePlus,
+  Plus,
   RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
@@ -114,7 +115,7 @@ function AdminFeedbackControls({
   }
 
   return (
-    <div className="mt-4 grid gap-2.5 rounded-xl border border-line bg-surface-2/50 p-3 sm:grid-cols-[160px_minmax(0,1fr)_auto] sm:items-center">
+    <div className="mt-4 grid gap-2.5 rounded-xl bg-surface-2/70 p-3 sm:grid-cols-[160px_minmax(0,1fr)_auto] sm:items-center">
       <Select
         name={`feedback_status_${row.id}`}
         aria-label="Geri bildirim durumu"
@@ -287,10 +288,11 @@ export function FeedbackPage() {
     <>
       <PageHeader
         title="Geri bildirim"
-        subtitle={subtitle}
+        subtitle={<span className="tabular-nums">{subtitle}</span>}
         icon={<MessageSquarePlus className="size-[18px]" />}
         actions={
-          <Button type="button" size="sm" onClick={openFeedback}>
+          <Button type="button" size="sm" onClick={openFeedback} className="min-h-11 md:min-h-9">
+            <Plus className="size-4" />
             Yeni geri bildirim
           </Button>
         }
@@ -298,14 +300,14 @@ export function FeedbackPage() {
       />
 
       <div className="scroll-thin flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-4xl space-y-5 px-4 py-6 md:px-6">
+        <div className="mx-auto max-w-[860px] space-y-5 px-4 py-6 md:px-6">
           {(isAppAdmin || effectiveScope === 'all') && (
-            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
               {isAppAdmin && (
                 <div
                   role="group"
                   aria-label="Geri bildirim görünümü"
-                  className="inline-flex w-fit items-center gap-1 rounded-lg border border-line bg-surface p-1"
+                  className="inline-flex w-fit items-center rounded-xl bg-surface-2 p-1"
                 >
                   {(
                     [
@@ -319,10 +321,10 @@ export function FeedbackPage() {
                       aria-pressed={effectiveScope === t.key}
                       onClick={() => setScope(t.key)}
                       className={cx(
-                        'min-h-11 md:min-h-9 rounded-md px-3 text-[13px] font-medium transition-colors',
+                        'min-h-11 md:min-h-8 rounded-lg px-3 text-[13px] font-medium transition-colors',
                         effectiveScope === t.key
                           ? 'bg-brand-solid text-white shadow-xs'
-                          : 'text-muted hover:bg-surface-2 hover:text-ink',
+                          : 'text-muted hover:text-ink',
                       )}
                     >
                       {t.label}
@@ -340,7 +342,7 @@ export function FeedbackPage() {
                     onChange={(e) => setStatusFilter(e.target.value as FeedbackStatus | '')}
                     className="h-11 w-auto min-w-[140px] text-[13px] md:h-9"
                   >
-                    <option value="">Tümü</option>
+                    <option value="">Tüm durumlar</option>
                     {FEEDBACK_STATUSES.map((s) => (
                       <option key={s} value={s}>
                         {FEEDBACK_STATUS_META[s].label}
@@ -355,7 +357,7 @@ export function FeedbackPage() {
                     onChange={(e) => setKindFilter(e.target.value as FeedbackKind | '')}
                     className="h-11 w-auto min-w-[140px] text-[13px] md:h-9"
                   >
-                    <option value="">Tümü</option>
+                    <option value="">Tüm türler</option>
                     {FEEDBACK_KINDS.map((k) => (
                       <option key={k} value={k}>
                         {FEEDBACK_KIND_META[k].label}
@@ -386,7 +388,7 @@ export function FeedbackPage() {
               <SkeletonCard />
             </div>
           ) : rows.length === 0 ? (
-            <div className="rounded-xl border border-line bg-surface shadow-card">
+            <div className="rounded-xl border border-line bg-surface">
               <EmptyState
                 icon={<MessageSquarePlus className="size-6" />}
                 title={
@@ -431,7 +433,7 @@ export function FeedbackPage() {
                 return (
                   <article
                     key={row.id}
-                    className="rounded-xl border border-line bg-surface p-4 shadow-card md:p-5"
+                    className="rounded-xl border border-line bg-surface p-4 md:p-5"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -497,7 +499,7 @@ export function FeedbackPage() {
                             return (
                               <div
                                 key={path}
-                                className="flex h-20 w-32 items-center justify-center rounded-lg border border-line bg-surface-2 text-xs text-muted"
+                                className="flex h-20 w-32 items-center justify-center rounded-lg bg-surface-2 text-xs text-muted"
                               >
                                 <ImageIcon className="mr-1.5 size-4" />
                                 Görsel
@@ -512,7 +514,7 @@ export function FeedbackPage() {
                               onClick={() =>
                                 setLightbox({ url, label: `Ekran görüntüsü ${idx + 1}` })
                               }
-                              className="group relative overflow-hidden rounded-lg border border-line bg-surface-2 transition hover:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
+                              className="group relative min-h-11 min-w-11 overflow-hidden rounded-lg border border-line bg-surface-2 transition hover:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
                             >
                               <img
                                 src={url}
@@ -526,7 +528,7 @@ export function FeedbackPage() {
                     )}
 
                     {!showAdminControls && row.admin_note?.trim() && (
-                      <div className="mt-3.5 rounded-xl border border-brand/25 bg-brand-soft/50 px-3.5 py-2.5">
+                      <div className="mt-3.5 rounded-xl border-l-[3px] border-brand-solid bg-brand-soft/45 px-3.5 py-2.5">
                         <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-brand">
                           <ShieldCheck className="size-3.5 shrink-0" />
                           <span>Kurucu / Yönetici notu</span>

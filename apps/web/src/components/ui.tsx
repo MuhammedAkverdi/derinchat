@@ -12,31 +12,31 @@ const variants: Record<Variant, string> = {
   danger: 'bg-danger-solid text-white hover:bg-danger-solid-hover shadow-xs',
 };
 
-export function Button({ variant = 'primary', size = 'md', loading, className, children, disabled, ...p }:
+export function Button({ variant = 'primary', size = 'md', loading, className, children, disabled, type = 'button', ...p }:
   ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'sm' | 'md'; loading?: boolean }) {
   return (
-    <button {...p} disabled={disabled || loading}
-      className={cx('inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-[background-color,border-color,color,transform,box-shadow] duration-150 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 whitespace-nowrap',
-        size === 'sm' ? 'min-h-9 px-3 text-[13px]' : 'min-h-10 px-4 text-sm', variants[variant], className)}>
+    <button {...p} type={type} disabled={disabled || loading}
+      className={cx('inline-flex items-center justify-center gap-2 rounded-[10px] font-medium transition-[background-color,border-color,color,transform,box-shadow] duration-150 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 whitespace-nowrap',
+        size === 'sm' ? 'min-h-11 md:min-h-9 px-3 text-[13px]' : 'min-h-11 md:min-h-10 px-4 text-sm', variants[variant], className)}>
       {loading && <Loader2 className="size-4 animate-spin" />}{children}
     </button>
   );
 }
 
-export function IconButton({ label, className, children, active, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; active?: boolean }) {
+export function IconButton({ label, className, children, active, type = 'button', ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; active?: boolean }) {
   return (
-    <button {...p} aria-label={label} title={label}
-      className={cx('inline-flex size-11 md:size-9 items-center justify-center rounded-lg text-muted transition-[background-color,color,transform] duration-150 hover:bg-surface-2 hover:text-ink active:scale-[0.95] disabled:opacity-40 disabled:pointer-events-none',
+    <button {...p} type={type} aria-label={label} title={label}
+      className={cx('inline-flex size-11 md:size-9 items-center justify-center rounded-[10px] text-muted transition-[background-color,color,transform] duration-150 hover:bg-surface-2 hover:text-ink active:scale-[0.95] disabled:opacity-40 disabled:pointer-events-none',
         active && 'bg-brand-soft text-brand', className)}>
       {children}
     </button>
   );
 }
 
-const field = 'w-full rounded-lg border border-line bg-surface px-3 py-2 text-ink placeholder:text-muted outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-muted disabled:opacity-80';
-export const Input = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={cx(field, 'h-10', className)} />;
+const field = 'w-full rounded-[10px] border border-line bg-surface px-3 py-2 text-ink placeholder:text-muted outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-muted disabled:opacity-80';
+export const Input = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={cx(field, 'h-11 md:h-10', className)} />;
 export const Textarea = ({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea {...p} className={cx(field, className)} />;
-export const Select = ({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={cx(field, 'h-10 pr-8', className)} />;
+export const Select = ({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={cx(field, 'h-11 md:h-10 pr-8', className)} />;
 
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
@@ -113,8 +113,11 @@ export function Card({ title, description, children, actions, className }: { tit
   return (
     <section className={cx('rounded-xl border border-line bg-surface shadow-card', className)}>
       {(title || actions) && (
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4">
-          <div><h2 className="text-[16px] font-semibold tracking-[-0.01em]">{title}</h2>{description && <p className="mt-0.5 text-[13px] text-muted">{description}</p>}</div>
+        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-3.5">
+          <div className="min-w-0">
+            <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ink">{title}</h2>
+            {description && <p className="mt-0.5 text-[13px] text-muted">{description}</p>}
+          </div>
           {actions}
         </header>
       )}
@@ -203,7 +206,7 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
         className={cx('dc-pop max-h-[90vh] w-full overflow-hidden rounded-t-2xl border border-line bg-surface shadow-float outline-none sm:rounded-2xl', wide ? 'sm:max-w-2xl' : 'sm:max-w-md')}>
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
           <h2 id={titleId} className="text-[16px] font-semibold tracking-[-0.01em]">{title}</h2>
-          <IconButton label="Kapat" onClick={onClose}><X className="size-4" /></IconButton>
+          <IconButton type="button" label="Kapat" onClick={onClose}><X className="size-4" /></IconButton>
         </div>
         <div className="scroll-thin max-h-[65vh] overflow-y-auto px-5 py-4">{children}</div>
         {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-line bg-surface-2/50 px-5 py-3">{footer}</div>}

@@ -1,7 +1,7 @@
-// Sohbet parçaları: mesaj satırı, gün ayracı, todo çipleri, yazıyor göstergesi, mesaj kutusu
+// Sohbet parçaları: mesaj satırı, gün ayracı, todo kartları, yazıyor göstergesi, mesaj kutusu
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type UIEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDown, ArrowUp, Check, CheckCircle2, AlertTriangle, Copy, Loader2, WifiOff } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, CheckCircle2, AlertTriangle, Copy, Loader2, Trash2, WifiOff } from 'lucide-react';
 import { mergeTranscriptIntoInput, type TranscribeContext } from '@derinchat/core';
 import { cx, dayLabel, sameDay, timeOf } from '../lib/format';
 import type { MsgMeta } from '../lib/types';
@@ -22,31 +22,33 @@ const SKELETON_ITEMS = [
 
 export function MessageListSkeleton() {
   return (
-    <div role="status" aria-label="Mesajlar yükleniyor" className="mx-auto flex w-full flex-1 max-w-3xl flex-col gap-5 px-3 py-6 md:px-6">
-      {SKELETON_ITEMS.map((item, idx) => (
-        <div key={idx} className="flex gap-3 px-2 py-1">
-          <Skeleton className="size-9 shrink-0 rounded-lg" />
-          <div className="min-w-0 flex-1 space-y-2">
-            <div className="flex items-center gap-2">
-              <Skeleton className={cx('h-3.5', item.headerW)} />
-              <Skeleton className="h-3 w-10" />
-            </div>
-            {item.ai ? (
-              <div className="w-full max-w-lg rounded-2xl rounded-tl-sm border border-line/60 bg-ai/50 px-4 py-3">
-                <SkeletonLines lines={item.lines} />
+    <div role="status" aria-label="Mesajlar yükleniyor" className="mx-auto flex w-full max-w-[720px] flex-1 flex-col gap-6 px-4 py-6 md:px-6">
+      {SKELETON_ITEMS.map((item, idx) =>
+        item.ai ? (
+          <div key={idx} className="flex items-start gap-3.5">
+            <Skeleton className="size-[34px] shrink-0 rounded-lg" />
+            <div className="min-w-0 flex-1 space-y-2.5">
+              <div className="flex items-center gap-2">
+                <Skeleton className={cx('h-3.5', item.headerW)} />
+                <Skeleton className="h-3 w-10" />
               </div>
-            ) : (
-              <SkeletonLines lines={item.lines} className="max-w-md" />
-            )}
+              <SkeletonLines lines={item.lines} className="max-w-lg" />
+            </div>
           </div>
-        </div>
-      ))}
+        ) : (
+          <div key={idx} className="flex justify-end">
+            <div className="w-full max-w-xs rounded-2xl rounded-br-sm bg-surface-2 px-4 py-3">
+              <SkeletonLines lines={item.lines} />
+            </div>
+          </div>
+        ),
+      )}
     </div>
   );
 }
 
-export function MessageList({ messages, empty, footer, highlightId, resetKey }: {
-  messages: ChatMsg[]; empty?: ReactNode; footer?: ReactNode; highlightId?: string | null; resetKey?: string;
+export function MessageList({ messages, empty, footer, highlightId, resetKey, onDelete }: {
+  messages: ChatMsg[]; empty?: ReactNode; footer?: ReactNode; highlightId?: string | null; resetKey?: string; onDelete?: (id: string) => Promise<void> | void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
@@ -127,7 +129,7 @@ export function MessageList({ messages, empty, footer, highlightId, resetKey }: 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div ref={ref} onScroll={handleScroll} className="scroll-thin flex-1 overflow-y-auto">
-        <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-end px-3 py-4 md:px-6">
+        <div className="mx-auto flex min-h-full w-full max-w-[720px] flex-col justify-end px-4 py-6 md:px-6">
           {messages.length === 0 && empty}
           {messages.map((m, i) => {
             const prev = messages[i - 1];
@@ -137,15 +139,15 @@ export function MessageList({ messages, empty, footer, highlightId, resetKey }: 
             return (
               <div key={m.id}>
                 {newDay && (
-                  <div className="my-4 flex items-center gap-3">
-                    <div className="h-px flex-1 bg-line/70" />
-                    <span className="rounded-full border border-line/70 bg-surface px-3 py-0.5 text-[11.5px] font-medium text-muted">
+                  <div className="my-6 flex items-center gap-3">
+                    <div className="h-px flex-1 bg-line/60" />
+                    <span className="text-[11px] font-medium tracking-wide text-muted">
                       {dayLabel(m.created_at)}
                     </span>
-                    <div className="h-px flex-1 bg-line/70" />
+                    <div className="h-px flex-1 bg-line/60" />
                   </div>
                 )}
-                <MessageRow m={m} grouped={!!grouped} highlight={m.id === highlightId} />
+                <MessageRow m={m} grouped={!!grouped} highlight={m.id === highlightId} onDelete={onDelete} />
               </div>
             );
           })}
@@ -168,8 +170,11 @@ export function MessageList({ messages, empty, footer, highlightId, resetKey }: 
   );
 }
 
-function MessageRow({ m, grouped, highlight }: { m: ChatMsg; grouped: boolean; highlight: boolean }) {
+function MessageRow({ m, grouped, highlight, onDelete }: {
+  m: ChatMsg; grouped: boolean; highlight: boolean; onDelete?: (id: string) => Promise<void> | void;
+}) {
   const [copied, setCopied] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const copyTimer = useRef<number>(0);
   const mounted = useRef(true);
   useEffect(() => {
@@ -193,63 +198,137 @@ function MessageRow({ m, grouped, highlight }: { m: ChatMsg; grouped: boolean; h
     }
   }
 
+  async function handleDelete() {
+    if (!onDelete || deleting) return;
+    setDeleting(true);
+    try {
+      await onDelete(m.id);
+    } finally {
+      if (mounted.current) setDeleting(false);
+    }
+  }
+
+  const isFresh = Date.now() - new Date(m.created_at).getTime() < 10_000;
+  const highlightCls = highlight && '-mx-2 rounded-2xl bg-brand-soft/60 p-2 ring-1 ring-brand/30';
+
+  const copyButton = (
+    <button
+      type="button"
+      onClick={copyMessage}
+      aria-label={copied ? 'Kopyalandı' : 'Mesajı kopyala'}
+      title={copied ? 'Kopyalandı' : 'Mesajı kopyala'}
+      className={cx(
+        'inline-flex size-11 shrink-0 items-center justify-center rounded-lg transition-[background-color,color] hover:bg-surface-2 hover:text-ink sm:size-7',
+        copied ? 'text-ok' : 'text-muted',
+      )}
+    >
+      {copied ? <Check className="size-3.5 text-ok" /> : <Copy className="size-3.5" />}
+    </button>
+  );
+
+  const deleteButton = m.mine && onDelete && !m.id.startsWith('tmp-') ? (
+    <button
+      type="button"
+      onClick={handleDelete}
+      disabled={deleting}
+      aria-label="Mesajı sil"
+      title="Mesajı sil"
+      className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted transition-[background-color,color] hover:bg-danger-soft hover:text-danger disabled:opacity-40 sm:size-7"
+    >
+      <Trash2 className="size-3.5" />
+    </button>
+  ) : null;
+
+  const errorNotice = m.meta.error ? (
+    <div className="mb-2 flex items-center gap-1.5 rounded-xl border border-warn/40 bg-warn-soft px-3 py-2 text-[12.5px] font-semibold text-warn">
+      <AlertTriangle className="size-4 shrink-0" />
+      <span>Yanıt oluşturulamadı</span>
+    </div>
+  ) : null;
+
+  if (m.mine) {
+    return (
+      <div
+        id={`m-${m.id}`}
+        className={cx(
+          'group flex items-start justify-end gap-2',
+          isFresh && 'fade-in',
+          grouped ? 'mt-1.5' : 'mt-5',
+          highlightCls,
+        )}
+      >
+        <div
+          className={cx(
+            'flex shrink-0 items-center gap-0.5 self-center transition-opacity',
+            copied || deleting
+              ? 'opacity-100'
+              : 'opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100',
+          )}
+        >
+          {deleteButton}
+          {copyButton}
+          <span className="hidden pl-1 text-[11px] tabular-nums text-muted sm:inline">
+            {timeOf(m.created_at)}
+          </span>
+        </div>
+        <div
+          className={cx(
+            'max-w-[85%] sm:max-w-[78%] break-words [overflow-wrap:anywhere] rounded-2xl rounded-br-sm px-4 py-2.5 text-[14.5px] leading-relaxed',
+            m.meta.error ? 'border border-warn/40 bg-warn-soft text-ink' : 'bg-surface-2 text-ink',
+          )}
+        >
+          {errorNotice}
+          <Markdown text={m.content} />
+          <TodoChips added={m.meta.added} />
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div id={`m-${m.id}`} className={cx('group flex gap-3 rounded-xl px-2 py-1 transition-colors duration-150 hover:bg-surface-2/45',
-      Date.now() - new Date(m.created_at).getTime() < 10_000 && 'fade-in',
-      grouped ? 'mt-0' : 'mt-3', highlight && 'bg-brand-soft ring-1 ring-brand/30')}>
-      <div className="w-9 shrink-0">
+    <div
+      id={`m-${m.id}`}
+      className={cx(
+        'group flex items-start gap-3.5',
+        isFresh && 'fade-in',
+        grouped ? 'mt-2' : 'mt-6',
+        highlightCls,
+      )}
+    >
+      <div className="w-[34px] shrink-0">
         {!grouped ? (
-          <Avatar name={m.name} color={m.color} size={36} ai={m.ai} />
+          <Avatar name={m.name} color={m.color} size={34} ai={m.ai} />
         ) : (
-          <span className="flex items-center justify-end pr-1 pt-1 text-[10.5px] tabular-nums text-muted opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+          <span className="flex items-center justify-end pr-0.5 pt-1 text-[10.5px] tabular-nums text-muted opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
             {timeOf(m.created_at)}
           </span>
         )}
       </div>
       <div className="min-w-0 flex-1">
         {!grouped && (
-          <div className="flex flex-wrap items-baseline gap-2">
-            <span className="text-[14px] font-semibold">{m.mine ? 'Sen' : m.name}</span>
-            {m.ai && m.meta.for && <span className="text-[12px] text-muted">→ {m.meta.for}</span>}
-            <span className="text-[11.5px] tabular-nums text-muted">{timeOf(m.created_at)}</span>
-            {m.ai && m.meta.provider && (
-              <span className="hidden rounded-md bg-surface-2 px-1.5 py-0.5 text-[10.5px] font-medium text-muted sm:inline">
-                {m.meta.provider}
-              </span>
-            )}
+          <div className="mb-1 flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
+            <span className="text-[13.5px] font-semibold text-ink">{m.name}</span>
+            {m.ai && m.meta.for && <span>→ {m.meta.for}</span>}
+            <span aria-hidden="true">·</span>
+            <span className="tabular-nums">{timeOf(m.created_at)}</span>
           </div>
         )}
-        <div className={cx(
-          'break-words [overflow-wrap:anywhere] text-[14.5px] leading-relaxed',
-          m.ai && 'mt-1.5 w-fit max-w-full rounded-2xl rounded-tl-sm border px-4 py-3',
-          m.meta.error
-            ? cx('border-warn/40 bg-warn-soft', !m.ai && 'mt-1.5 w-fit max-w-full rounded-2xl border px-4 py-3')
-            : m.ai && 'border-line/80 bg-ai'
-        )}>
-          {m.meta.error && (
-            <div className="mb-1.5 flex items-center gap-1.5 text-[12.5px] font-semibold text-warn">
-              <AlertTriangle className="size-4 shrink-0" />
-              <span>Yanıt oluşturulamadı</span>
-            </div>
-          )}
+        <div className={cx('break-words [overflow-wrap:anywhere] text-[14.5px] text-ink', m.ai ? 'leading-[1.65]' : 'leading-relaxed')}>
+          {errorNotice}
           <Markdown text={m.content} />
           <TodoChips added={m.meta.added} />
         </div>
       </div>
-      <button
-        type="button"
-        onClick={copyMessage}
-        aria-label={copied ? 'Kopyalandı' : 'Mesajı kopyala'}
-        title={copied ? 'Kopyalandı' : 'Mesajı kopyala'}
+      <div
         className={cx(
-          'inline-flex size-11 shrink-0 items-center justify-center self-start rounded-lg transition-[opacity,background-color,color] hover:bg-surface-2 hover:text-ink sm:size-7',
+          'shrink-0 self-start transition-opacity',
           copied
-            ? 'text-ok opacity-100'
-            : 'text-muted opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100'
+            ? 'opacity-100'
+            : 'opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100',
         )}
       >
-        {copied ? <Check className="size-3.5 text-ok" /> : <Copy className="size-3.5" />}
-      </button>
+        {copyButton}
+      </div>
     </div>
   );
 }
@@ -257,12 +336,27 @@ function MessageRow({ m, grouped, highlight }: { m: ChatMsg; grouped: boolean; h
 export function TodoChips({ added }: { added?: { id: string; text: string }[] }) {
   if (!added?.length) return null;
   return (
-    <div className="mt-2.5 flex flex-wrap gap-1.5">
+    <div className="mt-3 space-y-2">
       {added.map(t => (
-        <Link key={t.id} to={`/todo#todo-${t.id}`} title="Todo'ya git"
-          className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-ok/30 bg-ok-soft px-2.5 py-1 text-[12.5px] font-medium text-ok transition-[border-color,background-color,transform] duration-150 hover:border-ok hover:bg-ok-soft/80 active:scale-[0.98]">
-          <CheckCircle2 className="size-3.5 shrink-0" />{t.text}
-        </Link>
+        <div
+          key={t.id}
+          className="flex items-center justify-between gap-3 rounded-xl border border-line border-l-[3px] border-l-brand-solid bg-surface px-3.5 py-2.5"
+        >
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-brand">
+              <CheckCircle2 className="size-3.5 shrink-0" />
+              <span>DerinAI · Görev eklendi</span>
+            </div>
+            <p className="mt-0.5 break-words text-[13.5px] font-medium text-ink">{t.text}</p>
+          </div>
+          <Link
+            to={`/todo#todo-${t.id}`}
+            title="Todo'ya git"
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2/70 px-3 py-1 text-[12px] font-medium text-ink transition-colors hover:border-brand/40 hover:bg-brand-soft hover:text-brand active:scale-[0.98] sm:min-h-7 sm:min-w-0"
+          >
+            Aç
+          </Link>
+        </div>
       ))}
     </div>
   );
@@ -270,13 +364,13 @@ export function TodoChips({ added }: { added?: { id: string; text: string }[] })
 
 export function Typing({ label = 'DerinAI düşünüyor' }: { label?: string }) {
   return (
-    <div role="status" aria-live="polite" className="fade-in mt-3 flex items-center gap-3 px-2">
-      <Avatar name="DerinAI" ai size={36} thinking />
-      <div className="flex items-center gap-2 rounded-2xl rounded-tl-sm border border-line/80 bg-ai px-4 py-2.5 text-[13px] text-muted">
+    <div role="status" aria-live="polite" className="fade-in mt-5 flex items-center gap-3.5">
+      <Avatar name="DerinAI" ai size={34} thinking />
+      <div className="flex items-center gap-2 py-1 text-[13px] text-muted">
         <span className="flex gap-1" aria-hidden="true">
           {[0, 1, 2].map(i => <span key={i} className="typing-dot size-1.5 rounded-full bg-brand" />)}
         </span>
-        {label}
+        <span>{label}</span>
       </div>
     </div>
   );
@@ -286,8 +380,8 @@ export function OfflineBanner() {
   const { aiStatus, role } = useApp();
   if (!aiStatus || aiStatus.online) return null;
   return (
-    <div className="mx-3 md:mx-6">
-      <div className="mx-auto mt-2 flex max-w-3xl items-start gap-2 rounded-xl border border-warn/30 bg-warn-soft px-3 py-2 text-[13px] text-warn">
+    <div className="mx-4 md:mx-6">
+      <div className="mx-auto mt-2 flex max-w-[720px] items-start gap-2 rounded-xl border border-warn/30 bg-warn-soft px-3 py-2 text-[13px] text-warn">
         <WifiOff className="mt-0.5 size-4 shrink-0" />
         <span>
           DerinAI henüz bağlı değil.{' '}
@@ -301,8 +395,8 @@ export function OfflineBanner() {
 }
 
 /** Mesaj kutusu: Enter gönderir, Shift+Enter alt satır; isteğe bağlı @etiket önerisi */
-export function Composer({ onSend, placeholder, mentions, disabled, autoFocus, voiceContext = 'ai_chat' }: {
-  onSend: (text: string) => Promise<boolean | void> | boolean | void; placeholder: string; mentions?: { key: string; label: string; ai?: boolean; color?: string }[]; disabled?: boolean; autoFocus?: boolean; voiceContext?: TranscribeContext;
+export function Composer({ onSend, placeholder, mentions, disabled, autoFocus, voiceContext = 'ai_chat', centered = false }: {
+  onSend: (text: string) => Promise<boolean | void> | boolean | void; placeholder: string; mentions?: { key: string; label: string; ai?: boolean; color?: string }[]; disabled?: boolean; autoFocus?: boolean; voiceContext?: TranscribeContext; centered?: boolean;
 }) {
   const { aiStatus } = useApp();
   const aiOffline = Boolean(aiStatus && !aiStatus.online);
@@ -361,8 +455,11 @@ export function Composer({ onSend, placeholder, mentions, disabled, autoFocus, v
   const showCounter = text.length >= 6500;
 
   return (
-    <div className="shrink-0 px-3 pb-3 pt-1 md:px-6" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
-      <div className="relative mx-auto max-w-3xl">
+    <div
+      className={centered ? 'w-full' : 'shrink-0 px-3 pb-4 pt-2 md:px-6'}
+      style={centered ? undefined : { paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
+    >
+      <div className="relative mx-auto w-full max-w-[720px]">
         {options.length > 0 && voice.state === 'idle' && (
           <div id={listboxId} role="listbox" aria-label="Etiket önerileri"
             className="dc-pop shadow-float absolute bottom-full mb-2 w-80 max-w-full overflow-hidden rounded-xl border border-line bg-surface py-1">
@@ -390,7 +487,7 @@ export function Composer({ onSend, placeholder, mentions, disabled, autoFocus, v
             </div>
           ) : (
             <>
-              <textarea ref={ta} rows={1} value={text} onChange={e => setText(e.target.value)} placeholder={placeholder} autoFocus={autoFocus} maxLength={8000}
+              <textarea ref={ta} name="chat-message" rows={centered ? 2 : 1} value={text} onChange={e => setText(e.target.value)} placeholder={placeholder} autoFocus={autoFocus} maxLength={8000}
                 aria-label="Mesaj"
                 {...(hasMentions ? {
                   role: 'combobox',
@@ -425,16 +522,20 @@ export function Composer({ onSend, placeholder, mentions, disabled, autoFocus, v
             </>
           )}
         </div>
-        <div className={cx('mt-1.5 items-center px-1', showCounter ? 'flex justify-between gap-2' : 'hidden md:block')}>
-          <p className={cx('hidden text-[11px] text-muted md:block', !showCounter && 'text-center')}>
-            Enter gönderir · Shift + Enter alt satır{mentions?.length ? ' · @etiket' : ''}{voice.supported ? ' · Sesle yaz' : ''}
-          </p>
-          {showCounter && (
-            <span className={cx('ml-auto text-[11px] tabular-nums', text.length >= 7600 ? 'text-warn' : 'text-muted')}>
-              {text.length}/8000
-            </span>
-          )}
-        </div>
+        {(!centered || showCounter) && (
+          <div className={cx('mt-1.5 items-center px-1', showCounter ? 'flex justify-between gap-2' : 'hidden sm:block')}>
+            {!centered && (
+              <p className={cx('hidden text-[11px] text-muted sm:block', !showCounter && 'text-center')}>
+                Enter ile gönder · Shift+Enter yeni satır{mentions?.length ? ' · @etiket' : ''}{voice.supported ? ' · Sesle yaz' : ''}
+              </p>
+            )}
+            {showCounter && (
+              <span className={cx('ml-auto text-[11px] tabular-nums', text.length >= 7600 ? 'text-warn' : 'text-muted')}>
+                {text.length}/8000
+              </span>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -41,32 +41,42 @@ export function Onboarding() {
   }
 
   return (
-    <div className="grid min-h-full lg:grid-cols-[1.05fr_1fr]">
+    <div className="grid min-h-full bg-bg text-ink lg:grid-cols-[1.05fr_1fr]">
       <BrandPanel />
-      <main className="flex items-center justify-center px-5 py-10">
-        <div className="w-full max-w-[400px]">
+      <main className="flex items-center justify-center bg-bg px-5 py-10 sm:px-8">
+        <div className="w-full max-w-[408px]">
           <div className="mb-8 lg:hidden"><Logo /></div>
-          <h1 className="text-[26px] font-bold tracking-tight">Merhaba{me?.display_name ? ` ${me.display_name}` : ''}</h1>
-          <p className="mt-1 text-sm text-muted">Bir takıma katıl ya da yeni bir takım kur.</p>
+          <h1 className="text-[26px] font-bold tracking-[-0.02em] text-ink">Merhaba{me?.display_name ? ` ${me.display_name}` : ''}</h1>
+          <p className="mt-1.5 text-sm text-muted">Bir takıma katıl ya da yeni bir takım kur.</p>
 
-          <form onSubmit={join} className="mt-7 rounded-xl border border-line bg-surface p-5 shadow-card fade-in">
-            <div className="mb-3 flex items-center gap-2 font-semibold"><Users className="size-4 text-brand" />Davet koduyla katıl</div>
+          <form onSubmit={join} className="mt-7 rounded-2xl border border-line bg-surface p-5 shadow-card fade-in">
+            <div className="mb-3.5 flex items-center gap-2.5 text-[15px] font-semibold text-ink">
+              <span className="inline-flex size-8 items-center justify-center rounded-lg bg-brand-soft text-brand">
+                <Users className="size-4" />
+              </span>
+              Davet koduyla katıl
+            </div>
             <div className="flex gap-2">
               <Input name="invite-code" aria-label="Davet kodu" value={code} onChange={e => setCode(e.target.value.toUpperCase())} placeholder="Ör. 7F3A9C2B" maxLength={12} required className="font-mono tracking-wider" />
               <Button type="submit" loading={busy === 'join'} disabled={busy !== null}>Katıl</Button>
             </div>
           </form>
 
-          <form onSubmit={create} className="mt-4 rounded-xl border border-line bg-surface p-5 shadow-card fade-in">
-            <div className="mb-3 flex items-center gap-2 font-semibold"><Plus className="size-4 text-brand" />Yeni takım kur</div>
+          <form onSubmit={create} className="mt-4 rounded-2xl border border-line bg-surface p-5 shadow-card fade-in">
+            <div className="mb-3.5 flex items-center gap-2.5 text-[15px] font-semibold text-ink">
+              <span className="inline-flex size-8 items-center justify-center rounded-lg bg-brand-soft text-brand">
+                <Plus className="size-4" />
+              </span>
+              Yeni takım kur
+            </div>
             <Field label="Takım adı" hint="Takımı kuran kişi kaptan olur; AI hesaplarını ve üyeleri kaptan yönetir.">
               <Input name="team-name" value={name} onChange={e => setName(e.target.value)} placeholder="Ör. DerinMavi" maxLength={60} required />
             </Field>
             <Button type="submit" variant="secondary" className="mt-4 w-full" loading={busy === 'create'} disabled={busy !== null}>Takımı kur</Button>
           </form>
 
-          {err && <p role="alert" className="mt-4 rounded-lg bg-danger-soft px-3 py-2 text-[13px] text-danger">{err}</p>}
-          <button type="button" onClick={() => supabase.auth.signOut()} className="mx-auto mt-6 flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-[13px] text-muted transition-colors hover:bg-surface-2 hover:text-ink sm:min-h-9"><LogOut className="size-3.5" />Çıkış yap</button>
+          {err && <p role="alert" className="mt-4 rounded-[10px] border border-danger/20 bg-danger-soft px-3.5 py-2.5 text-[13px] text-danger">{err}</p>}
+          <button type="button" onClick={() => supabase.auth.signOut()} className="mx-auto mt-6 flex min-h-11 items-center gap-1.5 rounded-[10px] px-3 text-[13px] text-muted transition-colors hover:bg-surface-2 hover:text-ink sm:min-h-9"><LogOut className="size-3.5" />Çıkış yap</button>
         </div>
       </main>
     </div>

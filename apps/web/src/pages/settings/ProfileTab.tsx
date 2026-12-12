@@ -57,7 +57,7 @@ export function ProfileTab() {
         <div className="flex flex-wrap gap-2">
           {COLORS.map(c => (
             <button key={c.hex} type="button" aria-label={`Avatar rengi: ${c.name}`} aria-pressed={color === c.hex} onClick={() => setColor(c.hex)} style={{ background: c.hex }}
-              className={cx('inline-flex size-11 sm:size-9 items-center justify-center rounded-lg ring-offset-2 ring-offset-surface transition-transform duration-150 hover:scale-105 active:scale-95', color === c.hex && 'ring-2 ring-brand')}>
+              className={cx('inline-flex size-11 sm:size-9 items-center justify-center rounded-lg ring-offset-2 ring-offset-surface transition-transform duration-150 hover:scale-105 active:scale-95', color === c.hex && 'ring-2 ring-ink')}>
               {color === c.hex && <Check className="size-4 text-white" strokeWidth={3} />}
             </button>
           ))}
