@@ -26,6 +26,7 @@ function RootStack() {
         <Stack.Screen name="giris" options={{ headerShown: false }} />
         <Stack.Screen name="baslangic" options={{ title: 'Takım' }} />
         <Stack.Screen name="sohbet/[id]" options={{ title: 'DerinAI' }} />
+        <Stack.Screen name="geri-bildirim" options={{ title: 'Geri Bildirim' }} />
       </Stack>
     </>
   );

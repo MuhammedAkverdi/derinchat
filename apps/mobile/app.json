@@ -45,6 +45,12 @@
         {
           "microphonePermission": "DerinChat, sesli mesajlarını metne dönüştürmek için mikrofonuna erişir."
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "DerinChat, geri bildiriminize ekran görüntüsü ekleyebilmeniz için fotoğraf galerisine erişir."
+        }
       ]
     ],
     "experiments": {

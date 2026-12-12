@@ -1,6 +1,7 @@
 // Ayarlar (mobil): profil, takım ve davet kodu, AI durumu, çıkış. AI hesapları web'den yönetilir.
 import { useEffect, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase, errText } from '../../lib/supabase';
@@ -126,6 +127,12 @@ export default function Ayarlar() {
         </View>
         <Text style={label}>{aiStatus?.online ? 'Çevrimiçi · Vertex AI (7/24)' : "Bağlı değil: kaptanın web Ayarlar → Bağlayıcılar bölümünden Vertex AI bağlaması gerekir."}</Text>
         <Text style={label}>AI bağlayıcıları web uygulamasındaki Ayarlar → Bağlayıcılar bölümünden yönetilir.</Text>
+      </Card>
+
+      <Card>
+        <Text style={{ color: c.text, fontWeight: '700', fontSize: 16 }}>Geri bildirim</Text>
+        <Text style={label}>Hata bildir, fikir paylaş veya ekran görüntüsü ilet.</Text>
+        <Button title="Geri bildirim gönder / Bildirimlerim" variant="secondary" onPress={() => router.push('/geri-bildirim')} />
       </Card>
 
       <Card>

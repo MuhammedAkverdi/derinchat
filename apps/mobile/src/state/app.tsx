@@ -15,7 +15,7 @@ export interface AiStatus { online: boolean; main: { label: string } | null }
 type Listener = (p: { eventType: string; new: any; old: any }) => void;
 
 interface State {
-  ready: boolean; session: Session | null; me: Profile | null; team: Team | null; role: 'captain' | 'member' | null;
+  ready: boolean; session: Session | null; me: Profile | null; team: Team | null; role: 'captain' | 'member' | null; isAppAdmin: boolean;
   members: Member[]; profiles: Record<string, Profile>; channels: Channel[]; conversations: Conversation[];
   todos: Todo[]; authors: Record<string, string>; aiStatus: AiStatus | null;
   reloadTeam: () => Promise<void>; reloadTodos: () => Promise<void>; reloadConversations: () => Promise<void>; refreshAi: () => Promise<void>; on: (table: string, cb: Listener) => () => void;
@@ -31,6 +31,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Profile | null>(null);
   const [team, setTeam] = useState<Team | null>(null);
   const [role, setRole] = useState<'captain' | 'member' | null>(null);
+  const [isAppAdmin, setIsAppAdmin] = useState(false);
   const [members, setMembers] = useState<Member[]>([]);
   const [profiles, setProfiles] = useState<Record<string, Profile>>({});
   const [channels, setChannels] = useState<Channel[]>([]);
@@ -89,6 +90,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [team]);
 
   useEffect(() => { if (uid) { reloadTeam(); registerPushToken(uid); } else { setTeam(null); setMe(null); } }, [uid, reloadTeam]);
+  useEffect(() => {
+    if (!uid) {
+      setIsAppAdmin(false);
+      return;
+    }
+    let cancelled = false;
+    setIsAppAdmin(false);
+    (async () => {
+      try {
+        const { data, error } = await supabase.rpc('is_app_admin');
+        if (!cancelled) setIsAppAdmin(!error && Boolean(data));
+      } catch {
+        if (!cancelled) setIsAppAdmin(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [uid]);
   useEffect(() => { reloadTodos(); reloadConversations(); refreshAi(); }, [reloadTodos, reloadConversations, refreshAi]);
   useEffect(() => { if (!team) return; const t = setInterval(refreshAi, 30_000); return () => clearInterval(t); }, [team, refreshAi]);
 
@@ -124,9 +142,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     await unregisterPushToken();
     await supabase.auth.signOut();
+    setIsAppAdmin(false);
   }, []);
 
-  const value = useMemo(() => ({ ready, session, me, team, role, members, profiles, channels, conversations, todos, authors, aiStatus, reloadTeam, reloadTodos, reloadConversations, refreshAi, on, signOut }),
-    [ready, session, me, team, role, members, profiles, channels, conversations, todos, authors, aiStatus, reloadTeam, reloadTodos, reloadConversations, refreshAi, on, signOut]);
+  const value = useMemo(() => ({ ready, session, me, team, role, isAppAdmin, members, profiles, channels, conversations, todos, authors, aiStatus, reloadTeam, reloadTodos, reloadConversations, refreshAi, on, signOut }),
+    [ready, session, me, team, role, isAppAdmin, members, profiles, channels, conversations, todos, authors, aiStatus, reloadTeam, reloadTodos, reloadConversations, refreshAi, on, signOut]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
