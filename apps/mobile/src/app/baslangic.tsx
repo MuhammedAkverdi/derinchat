@@ -51,19 +51,24 @@ export default function Baslangic() {
         contentContainerStyle={{ padding: 16, paddingBottom: Math.max(insets.bottom + 24, 32), gap: 14 }}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={{ color: c.muted, fontSize: 15 }}>Bir takıma davet koduyla katıl ya da yeni takım kur.</Text>
+        <View style={{ gap: 4, paddingHorizontal: 2 }}>
+          <Text style={{ color: c.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.3 }}>Takımını seç</Text>
+          <Text style={{ color: c.muted, fontSize: 14, lineHeight: 20 }}>
+            Bir takıma davet koduyla katıl ya da yeni bir takım kur.
+          </Text>
+        </View>
         <Card>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Ionicons name="people-outline" size={20} color={c.brand} />
-            <Text style={{ color: c.text, fontSize: 16, fontWeight: '700' }}>Davet koduyla katıl</Text>
+            <Ionicons name="people-outline" size={18} color={c.brand} />
+            <Text style={{ color: c.text, fontSize: 15.5, fontWeight: '600' }}>Davet koduyla katıl</Text>
           </View>
           <Input label="Davet kodu" value={code} onChangeText={t => setCode(t.toUpperCase())} autoCapitalize="characters" placeholder="Ör. 7F3A9C2B" />
           <Button title="Katıl" onPress={() => run('join')} loading={busy === 'join'} disabled={!code.trim() || busy !== null} />
         </Card>
         <Card>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Ionicons name="add-circle-outline" size={20} color={c.brand} />
-            <Text style={{ color: c.text, fontSize: 16, fontWeight: '700' }}>Yeni takım kur</Text>
+            <Ionicons name="add-circle-outline" size={18} color={c.brand} />
+            <Text style={{ color: c.text, fontSize: 15.5, fontWeight: '600' }}>Yeni takım kur</Text>
           </View>
           <Input label="Yeni takım adı" value={name} onChangeText={setName} placeholder="Ör. DerinMavi" />
           <Button title="Takımı kur (kaptan sen olursun)" variant="secondary" onPress={() => run('create')} loading={busy === 'create'} disabled={!name.trim() || busy !== null} />

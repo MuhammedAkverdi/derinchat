@@ -5,11 +5,11 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp, type Conversation } from '../../state/app';
 import { dayLabel, groupConversationsByDate, timeOf, useColors } from '../../lib/theme';
-import { Avatar, Badge, Empty } from '../../components/ui';
+import { Empty } from '../../components/ui';
 
 export default function AiList() {
   const c = useColors();
-  const { conversations, me, aiStatus, reloadConversations, refreshAi } = useApp();
+  const { conversations, aiStatus, reloadConversations, refreshAi } = useApp();
   const [refreshing, setRefreshing] = useState(false);
 
   const onRefresh = useCallback(async () => {
@@ -32,40 +32,44 @@ export default function AiList() {
     [conversations],
   );
 
+  const online = Boolean(aiStatus?.online);
+
   return (
-    <View style={{ flex: 1 }}>
-      <Pressable
-        onPress={() => router.push('/sohbet/yeni')}
-        style={({ pressed }) => ({
-          margin: 16,
-          marginBottom: 8,
-          padding: 16,
-          borderRadius: 16,
-          backgroundColor: c.brandSolid,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 12,
-          opacity: pressed ? 0.9 : 1,
-        })}
-      >
-        <Avatar name="DerinAI" ai size={40} />
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>Yeni sohbet</Text>
-          <Text style={{ color: '#eff6ff', fontSize: 13 }}>Merhaba {me?.display_name?.split(' ')[0]}, aklındakini yaz; işleri listeye eklerim.</Text>
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8, gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: 4,
+              backgroundColor: online ? c.okSolid : c.warn,
+            }}
+          />
+          <Text style={{ fontWeight: '600', fontSize: 13.5, color: c.text }}>DerinAI</Text>
+          <Text numberOfLines={1} style={{ color: c.muted, fontSize: 13, flexShrink: 1 }}>
+            {online ? (aiStatus?.main?.label || 'Çevrimiçi') : 'Bağlı değil (mesajlar sıraya alınır)'}
+          </Text>
         </View>
-        <Ionicons name="add-circle" size={26} color="#fff" />
-      </Pressable>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 18, marginBottom: 4, flexWrap: 'wrap' }}>
-        <Badge tone={aiStatus?.online ? 'ok' : 'warn'} label={aiStatus?.online ? 'Çevrimiçi' : 'Bağlı değil'} />
-        {aiStatus?.main?.label ? (
-          <Text numberOfLines={1} style={{ color: c.muted, fontSize: 12.5, flexShrink: 1 }}>
-            {aiStatus.main.label}
-          </Text>
-        ) : !aiStatus?.online ? (
-          <Text style={{ color: c.muted, fontSize: 12.5, flexShrink: 1 }}>
-            DerinAI çevrimdışı (mesajlar sıraya alınır)
-          </Text>
-        ) : null}
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/sohbet/yeni')}
+          style={({ pressed }) => ({
+            minHeight: 46,
+            borderRadius: 12,
+            backgroundColor: c.brandSolid,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+            paddingHorizontal: 16,
+            opacity: pressed ? 0.88 : 1,
+            transform: [{ scale: pressed ? 0.99 : 1 }],
+          })}
+        >
+          <Ionicons name="add" size={20} color="#fff" />
+          <Text style={{ color: '#fff', fontWeight: '600', fontSize: 15 }}>Yeni sohbet başlat</Text>
+        </Pressable>
       </View>
       <SectionList<Conversation, { title: 'Bugün' | 'Dün' | 'Önceki'; data: Conversation[] }>
         sections={sections}
@@ -96,8 +100,10 @@ export default function AiList() {
             <Pressable
               onPress={() => router.push({ pathname: '/sohbet/[id]', params: { id: item.id, title: item.title } })}
               style={({ pressed }) => ({
-                padding: 14,
-                borderRadius: 14,
+                minHeight: 54,
+                paddingHorizontal: 14,
+                paddingVertical: 10,
+                borderRadius: 12,
                 backgroundColor: pressed ? c.surface2 : c.surface,
                 borderWidth: 1,
                 borderColor: c.border,

@@ -96,13 +96,13 @@ export default function Takim() {
   }
 
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
       {channels.length > 1 && (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          style={{ flexGrow: 0, borderBottomWidth: 1, borderColor: c.border, backgroundColor: c.surface }}
-          contentContainerStyle={{ paddingHorizontal: 10, paddingVertical: 8, gap: 8, alignItems: 'center' }}
+          style={{ flexGrow: 0, borderBottomWidth: 1, borderBottomColor: c.border, backgroundColor: c.surface }}
+          contentContainerStyle={{ paddingHorizontal: 10, paddingVertical: 6, gap: 6, alignItems: 'center' }}
         >
           {channels.map(x => {
             const selected = x.id === channel.id;
@@ -117,10 +117,9 @@ export default function Takim() {
                   minHeight: 44,
                   paddingHorizontal: 14,
                   paddingVertical: 8,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor: selected ? c.brand : c.border,
-                  backgroundColor: selected ? c.brandSoft : pressed ? c.surface2 : c.bg,
+                  borderRadius: 10,
+                  borderWidth: 0,
+                  backgroundColor: selected ? c.brandSoft : pressed ? c.surface2 : 'transparent',
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -128,7 +127,7 @@ export default function Takim() {
                 })}
               >
                 <Text style={{ color: selected ? c.brand : c.muted, fontWeight: '700', fontSize: 14 }}>#</Text>
-                <Text style={{ color: selected ? c.brand : c.text, fontWeight: selected ? '700' : '600', fontSize: 14 }}>{x.name}</Text>
+                <Text style={{ color: selected ? c.brand : c.muted, fontWeight: selected ? '700' : '600', fontSize: 14 }}>{x.name}</Text>
               </Pressable>
             );
           })}

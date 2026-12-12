@@ -82,14 +82,12 @@ function ChipButton({
   selected,
   disabled,
   icon,
-  flex,
   onPress,
 }: {
   label: string;
   selected: boolean;
   disabled?: boolean;
   icon?: keyof typeof Ionicons.glyphMap;
-  flex?: boolean;
   onPress: () => void;
 }) {
   const c = useColors();
@@ -100,7 +98,6 @@ function ChipButton({
       accessibilityRole="button"
       accessibilityState={{ selected, disabled: Boolean(disabled) }}
       style={({ pressed }) => ({
-        flex: flex ? 1 : undefined,
         minHeight: 44,
         paddingHorizontal: 12,
         paddingVertical: 8,
@@ -557,16 +554,48 @@ export default function GeriBildirimScreen() {
           paddingBottom: Math.max(28, insets.bottom + 16),
         }}
       >
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          {tabs.map(t => (
-            <ChipButton
-              key={t.key}
-              label={t.label}
-              selected={activeTab === t.key}
-              flex
-              onPress={() => setTab(t.key)}
-            />
-          ))}
+        <View
+          style={{
+            backgroundColor: c.sidebar,
+            borderRadius: 12,
+            padding: 3,
+            flexDirection: 'row',
+            gap: 4,
+          }}
+        >
+          {tabs.map(t => {
+            const selected = activeTab === t.key;
+            return (
+              <Pressable
+                key={t.key}
+                onPress={() => setTab(t.key)}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                style={({ pressed }) => ({
+                  flex: 1,
+                  minHeight: 44,
+                  paddingHorizontal: 10,
+                  paddingVertical: 8,
+                  borderRadius: 9,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: selected ? c.brandSolid : 'transparent',
+                  opacity: pressed ? 0.85 : 1,
+                })}
+              >
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    color: selected ? '#fff' : c.muted,
+                    fontSize: 13.5,
+                    fontWeight: '600',
+                  }}
+                >
+                  {t.label}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
 
         {activeTab === 'send' && (

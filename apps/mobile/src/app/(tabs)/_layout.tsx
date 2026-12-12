@@ -16,11 +16,17 @@ export default function TabsLayout() {
 
   return (
     <Tabs screenOptions={{
-      headerStyle: { backgroundColor: c.header }, headerTintColor: '#fff', headerTitleStyle: { fontWeight: '700' },
-      tabBarActiveTintColor: c.brand, tabBarInactiveTintColor: c.muted,
+      headerStyle: { backgroundColor: c.surface, borderBottomWidth: 1, borderBottomColor: c.border, elevation: 0, shadowOpacity: 0 },
+      headerTintColor: c.text,
+      headerTitleStyle: { fontWeight: '700', fontSize: 17, color: c.text },
+      tabBarActiveTintColor: c.brand,
+      tabBarInactiveTintColor: c.muted,
+      tabBarLabelStyle: { fontSize: 11.5, fontWeight: '600' },
       tabBarStyle: {
         backgroundColor: c.surface,
+        borderTopWidth: 1,
         borderTopColor: c.border,
+        elevation: 0,
         height: 58 + insets.bottom,
         paddingBottom: Math.max(insets.bottom, 6),
         paddingTop: 6,
@@ -29,7 +35,7 @@ export default function TabsLayout() {
     }}>
       <Tabs.Screen name="index" options={{ title: 'DerinAI', tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'sparkles' : 'sparkles-outline'} color={color as string} size={size} /> }} />
       <Tabs.Screen name="takim" options={{ title: 'Takım', tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'chatbubbles' : 'chatbubbles-outline'} color={color as string} size={size} /> }} />
-      <Tabs.Screen name="todo" options={{ title: 'Todo', tabBarBadge: open || undefined, tabBarBadgeStyle: { backgroundColor: c.brandSolid, color: '#fff', fontSize: 11, fontWeight: '700' }, tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'checkbox' : 'checkbox-outline'} color={color as string} size={size} /> }} />
+      <Tabs.Screen name="todo" options={{ title: 'Görevler', tabBarBadge: open || undefined, tabBarBadgeStyle: { backgroundColor: c.brandSolid, color: '#fff', fontSize: 11, fontWeight: '700' }, tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'checkbox' : 'checkbox-outline'} color={color as string} size={size} /> }} />
       <Tabs.Screen name="ayarlar" options={{ title: 'Ayarlar', tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'settings' : 'settings-outline'} color={color as string} size={size} /> }} />
     </Tabs>
   );

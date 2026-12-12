@@ -49,7 +49,7 @@ export async function registerPushToken(userId: string): Promise<string | null> 
       await Notifications.setNotificationChannelAsync('default', {
         name: 'DerinChat',
         importance: Notifications.AndroidImportance.DEFAULT,
-        lightColor: '#0b1b3f',
+        lightColor: '#2563eb',
       });
     }
 

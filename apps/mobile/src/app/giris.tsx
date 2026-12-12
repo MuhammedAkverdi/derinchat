@@ -6,7 +6,7 @@ import { Redirect } from 'expo-router';
 import { supabase, errText } from '../lib/supabase';
 import { useApp } from '../state/app';
 import { useColors } from '../lib/theme';
-import { Avatar, Button, Input } from '../components/ui';
+import { Avatar, Button, Card, Input } from '../components/ui';
 
 export default function Giris() {
   const c = useColors();
@@ -38,17 +38,49 @@ export default function Giris() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.header }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }} keyboardShouldPersistTaps="handled">
-        <View style={{ paddingHorizontal: 28, paddingBottom: 28, paddingTop: Math.max(insets.top + 28, 56), gap: 10 }}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <ScrollView
+        contentContainerStyle={{
+          flexGrow: 1,
+          justifyContent: 'center',
+          paddingHorizontal: 20,
+          paddingTop: Math.max(insets.top + 32, 56),
+          paddingBottom: Math.max(insets.bottom + 24, 36),
+          gap: 18,
+        }}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={{ gap: 12, paddingHorizontal: 4 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Avatar name="DerinChat" size={40} ai />
-            <Text style={{ color: '#fff', fontSize: 30, fontWeight: '800', letterSpacing: -0.5 }}>Derin<Text style={{ color: '#8fb2ff' }}>Chat</Text></Text>
+            <Text style={{ color: c.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.5 }}>
+              Derin<Text style={{ color: c.brand }}>Chat</Text>
+            </Text>
           </View>
-          <Text style={{ color: '#c7d3f0', fontSize: 16, lineHeight: 22 }}>Konuş, DerinAI işleri listeye yazsın.</Text>
+          <Text style={{ color: c.muted, fontSize: 15, lineHeight: 22 }}>Konuş, DerinAI işleri listeye yazsın.</Text>
+          <View
+            style={{
+              borderLeftWidth: 3,
+              borderLeftColor: c.brandSolid,
+              backgroundColor: c.surface,
+              borderWidth: 1,
+              borderColor: c.border,
+              borderRadius: 12,
+              padding: 12,
+              gap: 4,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Ionicons name="checkmark-circle" size={14} color={c.ok} />
+              <Text style={{ fontSize: 11.5, fontWeight: '600', color: c.brand }}>DerinAI · Görev eklendi</Text>
+            </View>
+            <Text style={{ fontSize: 14.5, fontWeight: '500', color: c.text, lineHeight: 20 }}>
+              Cuma müşteri demosunu hazırla
+            </Text>
+          </View>
         </View>
-        <View style={{ backgroundColor: c.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, gap: 14, paddingBottom: Math.max(insets.bottom + 24, 36) }}>
-          <Text style={{ color: c.text, fontSize: 22, fontWeight: '700' }}>{mode === 'login' ? 'Giriş yap' : 'Hesap oluştur'}</Text>
+        <Card>
+          <Text style={{ color: c.text, fontSize: 20, fontWeight: '700' }}>{mode === 'login' ? 'Giriş yap' : 'Hesap oluştur'}</Text>
           {mode === 'register' && <Input label="Adın" value={name} onChangeText={setName} autoComplete="name" />}
           <Input label="E-posta" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
           <Input
@@ -81,22 +113,22 @@ export default function Giris() {
           >
             <Text style={{ color: c.brand, fontWeight: '600' }}>{mode === 'login' ? 'Hesabın yok mu? Kayıt ol' : 'Hesabın var mı? Giriş yap'}</Text>
           </Pressable>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 16 }}>
-            <Pressable
-              accessibilityRole="link"
-              onPress={() => { void Linking.openURL('https://derinchat.vercel.app/gizlilik'); }}
-              style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}
-            >
-              <Text style={{ color: c.muted, fontSize: 13, textDecorationLine: 'underline' }}>Gizlilik Politikası</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="link"
-              onPress={() => { void Linking.openURL('https://derinchat.vercel.app/kvkk'); }}
-              style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}
-            >
-              <Text style={{ color: c.muted, fontSize: 13, textDecorationLine: 'underline' }}>KVKK Aydınlatma Metni</Text>
-            </Pressable>
-          </View>
+        </Card>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 16 }}>
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => { void Linking.openURL('https://derinchat.vercel.app/gizlilik'); }}
+            style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}
+          >
+            <Text style={{ color: c.muted, fontSize: 13, textDecorationLine: 'underline' }}>Gizlilik Politikası</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => { void Linking.openURL('https://derinchat.vercel.app/kvkk'); }}
+            style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}
+          >
+            <Text style={{ color: c.muted, fontSize: 13, textDecorationLine: 'underline' }}>KVKK Aydınlatma Metni</Text>
+          </Pressable>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

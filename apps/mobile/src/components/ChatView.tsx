@@ -119,56 +119,100 @@ export function ChatView({
                 {showDay && (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4, marginBottom: 14 }}>
                     <View style={{ flex: 1, height: 1, backgroundColor: c.border }} />
-                    <View style={{ borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 3 }}>
-                      <Text style={{ color: c.muted, fontSize: 11.5, fontWeight: '600' }}>{dayLabel(m.created_at)}</Text>
-                    </View>
+                    <Text style={{ color: c.muted, fontSize: 11.5, fontWeight: '600' }}>{dayLabel(m.created_at)}</Text>
                     <View style={{ flex: 1, height: 1, backgroundColor: c.border }} />
                   </View>
                 )}
-                <View style={{ flexDirection: 'row', gap: 10 }}>
-                  <Avatar name={m.name} color={m.color} ai={m.ai} size={34} />
-                  <View style={{ flex: 1 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
-                      <Text style={{ color: c.text, fontWeight: '700', fontSize: 14 }}>{m.mine ? 'Sen' : m.name}</Text>
-                      {m.forName && <Text style={{ color: c.muted, fontSize: 12 }}>→ {m.forName}</Text>}
-                      <Text style={{ color: c.muted, fontSize: 11.5 }}>{timeOf(m.created_at)}</Text>
-                    </View>
+                {m.mine ? (
+                  <View style={{ alignSelf: 'flex-end', maxWidth: '84%', alignItems: 'flex-end' }}>
                     <View
-                      style={
-                        m.ai
-                          ? {
-                              borderWidth: 1,
-                              borderColor: m.meta?.error ? c.warn : c.border,
-                              backgroundColor: m.meta?.error ? c.warnSoft : c.ai,
-                              borderRadius: 16,
-                              borderTopLeftRadius: 4,
-                              padding: 11,
-                              marginTop: 4,
-                            }
-                          : { marginTop: 2 }
-                      }
+                      style={{
+                        backgroundColor: c.surface2,
+                        borderRadius: 18,
+                        borderBottomRightRadius: 4,
+                        paddingHorizontal: 14,
+                        paddingVertical: 10,
+                      }}
                     >
-                      {!!m.meta?.error && (
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 4 }}>
-                          <Ionicons name="warning-outline" size={14} color={c.warn} />
-                          <Text style={{ color: c.warn, fontSize: 12, fontWeight: '600' }}>Yanıt oluşturulamadı</Text>
-                        </View>
-                      )}
                       <Text selectable style={{ color: c.text, fontSize: 15, lineHeight: 21 }}>{m.content}</Text>
-                      {!!m.meta?.added?.length && (
-                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-                          {m.meta.added.map((t: any) => (
-                            <Pressable key={t.id} onPress={() => router.push('/todo')}
-                              style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: c.okSoft, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, maxWidth: '100%' }}>
+                    </View>
+                    <Text style={{ fontSize: 11, color: c.muted, marginTop: 4 }}>{timeOf(m.created_at)}</Text>
+                  </View>
+                ) : m.ai ? (
+                  <View style={{ gap: 6 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <Avatar name="DerinAI" ai size={24} />
+                      <Text style={{ fontSize: 13, fontWeight: '600', color: c.text }}>DerinAI</Text>
+                      {!!m.forName && <Text style={{ fontSize: 12, color: c.muted }}>→ {m.forName}</Text>}
+                      <Text style={{ fontSize: 11.5, color: c.muted }}>{timeOf(m.created_at)}</Text>
+                    </View>
+                    {!!m.meta?.error && (
+                      <View
+                        style={{
+                          borderLeftWidth: 3,
+                          borderLeftColor: c.warn,
+                          backgroundColor: c.warnSoft,
+                          borderRadius: 10,
+                          padding: 10,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 6,
+                        }}
+                      >
+                        <Ionicons name="warning-outline" size={15} color={c.warn} />
+                        <Text style={{ color: c.warn, fontSize: 12.5, fontWeight: '600' }}>Yanıt oluşturulamadı</Text>
+                      </View>
+                    )}
+                    {!!m.content && (
+                      <Text selectable style={{ color: c.text, fontSize: 15, lineHeight: 22 }}>{m.content}</Text>
+                    )}
+                    {!!m.meta?.added?.length && (
+                      <View style={{ gap: 8, marginTop: 2 }}>
+                        {m.meta.added.map((t: any) => (
+                          <Pressable
+                            key={t.id}
+                            onPress={() => router.push({ pathname: '/todo', params: { id: t.id } })}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Görev eklendi: ${t.text}. Aç`}
+                            style={({ pressed }) => ({
+                              minHeight: 44,
+                              borderRadius: 12,
+                              borderWidth: 1,
+                              borderColor: c.border,
+                              borderLeftWidth: 3,
+                              borderLeftColor: c.brandSolid,
+                              backgroundColor: pressed ? c.surface2 : c.surface,
+                              paddingHorizontal: 12,
+                              paddingVertical: 10,
+                              gap: 4,
+                            })}
+                          >
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                               <Ionicons name="checkmark-circle" size={14} color={c.ok} />
-                              <Text style={{ color: c.ok, fontSize: 12.5, fontWeight: '600', flexShrink: 1 }}>{t.text}</Text>
-                            </Pressable>
-                          ))}
-                        </View>
-                      )}
+                              <Text style={{ fontSize: 11.5, fontWeight: '600', color: c.brand }}>DerinAI · Görev eklendi</Text>
+                              <View style={{ flex: 1 }} />
+                              <Text style={{ fontSize: 12, fontWeight: '600', color: c.brand }}>Aç</Text>
+                              <Ionicons name="chevron-forward" size={13} color={c.brand} />
+                            </View>
+                            <Text style={{ fontSize: 14.5, fontWeight: '500', color: c.text, lineHeight: 20 }}>{t.text}</Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                    )}
+                  </View>
+                ) : (
+                  <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+                    <Avatar name={m.name} color={m.color} size={30} />
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
+                        <Text style={{ color: c.text, fontWeight: '700', fontSize: 13.5 }}>{m.name}</Text>
+                        {!!m.forName && <Text style={{ color: c.muted, fontSize: 12 }}>→ {m.forName}</Text>}
+                        <Text style={{ color: c.muted, fontSize: 11.5 }}>{timeOf(m.created_at)}</Text>
+                      </View>
+                      <Text selectable style={{ color: c.text, fontSize: 15, lineHeight: 21 }}>{m.content}</Text>
                     </View>
                   </View>
-                </View>
+                )}
               </View>
             );
           }}
@@ -176,25 +220,38 @@ export function ChatView({
       )}
       <View
         style={{
-          flexDirection: 'row',
-          alignItems: 'flex-end',
-          gap: 8,
-          padding: 10,
-          paddingBottom: hasTabBar ? 10 : Math.max(10, insets.bottom),
           borderTopWidth: 1,
-          borderColor: c.border,
+          borderTopColor: c.border,
           backgroundColor: c.surface,
+          paddingHorizontal: 12,
+          paddingTop: 8,
+          paddingBottom: hasTabBar ? 10 : Math.max(10, insets.bottom),
         }}
       >
         {voice.state !== 'idle' ? (
-          <VoiceBar
-            state={voice.state}
-            elapsedMs={voice.elapsedMs}
-            onStop={() => { void voice.stop(); }}
-            onCancel={voice.cancel}
-          />
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <VoiceBar
+              state={voice.state}
+              elapsedMs={voice.elapsedMs}
+              onStop={() => { void voice.stop(); }}
+              onCancel={voice.cancel}
+            />
+          </View>
         ) : (
-          <>
+          <View
+            style={{
+              borderRadius: 22,
+              borderWidth: 1,
+              borderColor: c.border,
+              backgroundColor: c.bg,
+              paddingLeft: 14,
+              paddingRight: 4,
+              paddingVertical: 4,
+              flexDirection: 'row',
+              alignItems: 'flex-end',
+              gap: 2,
+            }}
+          >
             <TextInput
               ref={inputRef}
               value={text}
@@ -204,7 +261,16 @@ export function ChatView({
               multiline
               maxLength={8000}
               accessibilityLabel="Mesaj"
-              style={{ flex: 1, minHeight: 42, maxHeight: 140, borderRadius: 14, borderWidth: 1, borderColor: c.border, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 10, fontSize: 16, color: c.text, backgroundColor: c.bg }}
+              style={{
+                flex: 1,
+                minHeight: 40,
+                maxHeight: 140,
+                paddingTop: 9,
+                paddingBottom: 9,
+                paddingRight: 4,
+                fontSize: 16,
+                color: c.text,
+              }}
             />
             <VoiceMicButton
               state={voice.state}
@@ -221,7 +287,7 @@ export function ChatView({
               style={{
                 width: 44,
                 height: 44,
-                borderRadius: 14,
+                borderRadius: 18,
                 backgroundColor: c.brandSolid,
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -230,7 +296,7 @@ export function ChatView({
             >
               {busy ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="arrow-up" size={20} color="#fff" />}
             </Pressable>
-          </>
+          </View>
         )}
       </View>
     </KeyboardAvoidingView>
@@ -238,38 +304,28 @@ export function ChatView({
 }
 
 function ChatSkeleton() {
-  const c = useColors();
   return (
-    <View accessibilityLabel="Mesajlar yükleniyor" style={{ flex: 1, justifyContent: 'flex-end', padding: 12, gap: 16 }}>
-      {SKELETON_ROWS.map((row, idx) => (
-        <View key={idx} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
-          <Skeleton width={34} height={34} radius={10} />
-          <View style={{ flex: 1, gap: 6 }}>
+    <View accessibilityLabel="Mesajlar yükleniyor" style={{ flex: 1, justifyContent: 'flex-end', padding: 12, gap: 18 }}>
+      {SKELETON_ROWS.map((row, idx) =>
+        row.ai ? (
+          <View key={idx} style={{ gap: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Skeleton width={24} height={24} radius={7} />
               <Skeleton width={row.headerW} height={13} radius={6} />
-              <Skeleton width={34} height={11} radius={5} />
+              <Skeleton width={32} height={11} radius={5} />
             </View>
-            <View
-              style={
-                row.ai
-                  ? {
-                      borderWidth: 1,
-                      borderColor: c.border,
-                      backgroundColor: c.ai,
-                      borderRadius: 16,
-                      borderTopLeftRadius: 4,
-                      padding: 11,
-                      gap: 7,
-                    }
-                  : { gap: 7, marginTop: 2 }
-              }
-            >
+            <View style={{ gap: 7 }}>
               <Skeleton width={row.lines[0]} height={14} radius={6} />
               <Skeleton width={row.lines[1]} height={14} radius={6} />
             </View>
           </View>
-        </View>
-      ))}
+        ) : (
+          <View key={idx} style={{ alignSelf: 'flex-end', alignItems: 'flex-end', gap: 5, width: '74%' }}>
+            <Skeleton width={row.lines[0]} height={48} radius={18} style={{ borderBottomRightRadius: 4 }} />
+            <Skeleton width={34} height={10} radius={5} />
+          </View>
+        ),
+      )}
     </View>
   );
 }
@@ -322,40 +378,25 @@ function Typing() {
     <View
       accessibilityLiveRegion="polite"
       accessibilityLabel="DerinAI düşünüyor"
-      style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}
+      style={{ flexDirection: 'row', gap: 8, alignItems: 'center', paddingVertical: 4 }}
     >
-      <Avatar name="DerinAI" ai size={34} />
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 8,
-          backgroundColor: c.ai,
-          borderWidth: 1,
-          borderColor: c.border,
-          borderRadius: 16,
-          borderTopLeftRadius: 4,
-          paddingHorizontal: 12,
-          paddingVertical: 10,
-        }}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          {dots.map((d, i) => (
-            <Animated.View
-              key={i}
-              style={{
-                width: 6,
-                height: 6,
-                borderRadius: 3,
-                backgroundColor: c.brandSolid,
-                opacity: d.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }),
-                transform: [{ scale: d.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1.1] }) }],
-              }}
-            />
-          ))}
-        </View>
-        <Text style={{ color: c.muted, fontSize: 13 }}>DerinAI düşünüyor…</Text>
+      <Avatar name="DerinAI" ai size={24} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        {dots.map((d, i) => (
+          <Animated.View
+            key={i}
+            style={{
+              width: 6,
+              height: 6,
+              borderRadius: 3,
+              backgroundColor: c.brandSolid,
+              opacity: d.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }),
+              transform: [{ scale: d.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1.1] }) }],
+            }}
+          />
+        ))}
       </View>
+      <Text style={{ color: c.muted, fontSize: 13 }}>DerinAI düşünüyor…</Text>
     </View>
   );
 }

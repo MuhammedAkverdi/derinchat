@@ -129,15 +129,15 @@ export default function Sohbet() {
   const emptyState = !convId ? (
     <ScrollView
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 20, gap: 16 }}
+      contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 20, gap: 18 }}
     >
-      <View style={{ alignItems: 'center', gap: 8, paddingHorizontal: 8 }}>
-        <Avatar name="DerinAI" ai size={52} />
-        <Text style={{ color: c.text, fontSize: 19, fontWeight: '700', textAlign: 'center', marginTop: 4 }}>
+      <View style={{ alignItems: 'center', gap: 6, paddingHorizontal: 8 }}>
+        <Avatar name="DerinAI" ai size={44} />
+        <Text style={{ color: c.text, fontSize: 18, fontWeight: '700', textAlign: 'center', marginTop: 6 }}>
           {me?.display_name ? `Merhaba ${me.display_name.split(' ')[0]}, ne üzerinde çalışıyorsun?` : 'Ne üzerinde çalışıyorsun?'}
         </Text>
-        <Text style={{ color: c.muted, fontSize: 14, textAlign: 'center', lineHeight: 20 }}>
-          Aklındakini yaz. Yapılacak bir iş geçerse düzgün bir cümleye çevirip takımın todo listesine eklerim.
+        <Text numberOfLines={1} style={{ color: c.muted, fontSize: 13.5, textAlign: 'center' }}>
+          Aklındakini yaz, işleri listeye ekleyeyim.
         </Text>
       </View>
       <View style={{ gap: 8 }}>
@@ -155,16 +155,14 @@ export default function Sohbet() {
               paddingHorizontal: 14,
               paddingVertical: 12,
               minHeight: 48,
-              borderRadius: 14,
+              borderRadius: 12,
               borderWidth: 1,
               borderColor: pressed ? c.brand : c.border,
               backgroundColor: pressed ? c.surface2 : c.surface,
               opacity: sendingSuggestion ? 0.6 : 1,
             })}
           >
-            <View style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: c.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name={s.icon} size={17} color={c.brand} />
-            </View>
+            <Ionicons name={s.icon} size={18} color={c.muted} />
             <Text style={{ flex: 1, color: c.text, fontSize: 13.5, lineHeight: 19 }}>{s.text}</Text>
             <Ionicons name="arrow-up-outline" size={16} color={c.muted} style={{ transform: [{ rotate: '45deg' }] }} />
           </Pressable>

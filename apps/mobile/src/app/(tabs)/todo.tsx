@@ -114,11 +114,21 @@ export default function TodoScreen() {
 
   const seg = (on: boolean) => ({
     minHeight: 44,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 10,
+    borderRadius: 8,
+    alignItems: 'center' as const,
     justifyContent: 'center' as const,
     backgroundColor: on ? c.brandSolid : 'transparent',
+  });
+  const scopePill = (on: boolean) => ({
+    minHeight: 44,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    backgroundColor: on ? c.brandSoft : 'transparent',
   });
   const dueTone = (tone: 'late' | 'soon' | 'normal') =>
     tone === 'late' ? 'danger' : tone === 'soon' ? 'warn' : 'neutral';
@@ -126,55 +136,68 @@ export default function TodoScreen() {
   return (
     <View style={{ flex: 1 }}>
       <View style={{ padding: 12, gap: 10, borderBottomWidth: 1, borderColor: c.border, backgroundColor: c.surface }}>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Pressable onPress={() => setTab('open')} style={{ flex: 1, borderRadius: 12, borderWidth: 1, borderColor: c.border, backgroundColor: c.bg, paddingHorizontal: 10, paddingVertical: 8 }}>
-            <Text style={{ color: c.text, fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{stats.open}</Text>
-            <Text style={{ color: c.muted, fontSize: 11.5, fontWeight: '600' }}>Açık</Text>
-          </Pressable>
-          <Pressable onPress={() => setTab('open')} style={{ flex: 1, borderRadius: 12, borderWidth: 1, borderColor: stats.late > 0 ? c.danger : c.border, backgroundColor: stats.late > 0 ? c.dangerSoft : c.bg, paddingHorizontal: 10, paddingVertical: 8 }}>
-            <Text style={{ color: stats.late > 0 ? c.danger : c.text, fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{stats.late}</Text>
-            <Text style={{ color: stats.late > 0 ? c.danger : c.muted, fontSize: 11.5, fontWeight: '600' }}>Geciken</Text>
-          </Pressable>
-          <Pressable onPress={() => setTab('done')} style={{ flex: 1, borderRadius: 12, borderWidth: 1, borderColor: c.border, backgroundColor: c.bg, paddingHorizontal: 10, paddingVertical: 8 }}>
-            <Text style={{ color: c.ok, fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{stats.done}</Text>
-            <Text style={{ color: c.muted, fontSize: 11.5, fontWeight: '600' }}>Bitti</Text>
-          </Pressable>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <Text style={{ fontWeight: '700', fontSize: 13.5, color: c.text, fontVariant: ['tabular-nums'] }}>
+            {stats.open} açık
+          </Text>
+          <Text style={{ color: c.muted }}>·</Text>
+          <Text
+            style={{
+              fontWeight: stats.late > 0 ? '700' : '500',
+              fontSize: 13.5,
+              color: stats.late > 0 ? c.danger : c.muted,
+              fontVariant: ['tabular-nums'],
+            }}
+          >
+            {stats.late} geciken
+          </Text>
+          <Text style={{ color: c.muted }}>·</Text>
+          <Text style={{ fontSize: 13.5, color: c.muted, fontVariant: ['tabular-nums'] }}>
+            {stats.done} bitti
+          </Text>
         </View>
 
-        <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-          {(['open', 'done'] as const).map(x => (
-            <Pressable
-              key={x}
-              onPress={() => setTab(x)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: tab === x }}
-              style={seg(tab === x)}
-            >
-              <Text style={{ color: tab === x ? '#fff' : c.muted, fontWeight: '600' }}>{x === 'open' ? `Açık (${stats.open})` : `Bitti (${stats.done})`}</Text>
-            </Pressable>
-          ))}
-          <View style={{ width: 8 }} />
-          {(['all', 'mine'] as const).map(x => (
-            <Pressable
-              key={x}
-              onPress={() => setScope(x)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: scope === x }}
-              style={{ ...seg(false), backgroundColor: scope === x ? c.brandSoft : 'transparent' }}
-            >
-              <Text style={{ color: scope === x ? c.brand : c.muted, fontWeight: '600' }}>{x === 'all' ? 'Herkes' : 'Benimkiler'}</Text>
-            </Pressable>
-          ))}
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View style={{ backgroundColor: c.sidebar, borderRadius: 10, padding: 3, flexDirection: 'row', gap: 2 }}>
+            {(['open', 'done'] as const).map(x => (
+              <Pressable
+                key={x}
+                onPress={() => setTab(x)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: tab === x }}
+                style={seg(tab === x)}
+              >
+                <Text style={{ color: tab === x ? '#fff' : c.muted, fontWeight: '600', fontSize: 14 }}>
+                  {x === 'open' ? 'Açık' : 'Bitti'}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
+            {(['all', 'mine'] as const).map(x => (
+              <Pressable
+                key={x}
+                onPress={() => setScope(x)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: scope === x }}
+                style={scopePill(scope === x)}
+              >
+                <Text style={{ color: scope === x ? c.brand : c.muted, fontWeight: '600', fontSize: 14 }}>
+                  {x === 'all' ? 'Herkes' : 'Benim'}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
         </View>
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: c.border, borderRadius: 12, backgroundColor: c.bg, paddingLeft: 12, minHeight: 44 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: c.border, borderRadius: 10, backgroundColor: c.bg, paddingLeft: 12, minHeight: 44 }}>
           <Ionicons name="search-outline" size={18} color={c.muted} style={{ marginRight: 8 }} />
           <TextInput
             value={q}
             onChangeText={setQ}
-            placeholder="Todo ara"
+            placeholder="Görev ara"
             placeholderTextColor={c.muted}
-            accessibilityLabel="Todo ara"
+            accessibilityLabel="Görev ara"
             returnKeyType="search"
             style={{ flex: 1, minHeight: 44, fontSize: 15, color: c.text, paddingRight: q ? 0 : 12 }}
           />
@@ -183,7 +206,7 @@ export default function TodoScreen() {
               onPress={() => setQ('')}
               accessibilityRole="button"
               accessibilityLabel="Aramayı temizle"
-              style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+              style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
             >
               <Ionicons name="close-circle" size={18} color={c.muted} />
             </Pressable>
@@ -206,7 +229,7 @@ export default function TodoScreen() {
                   value={text}
                   onChangeText={setText}
                   onSubmitEditing={() => { if (voice.state === 'idle') add(); }}
-                  placeholder="Todo ekle"
+                  placeholder="Görev ekle…"
                   placeholderTextColor={c.muted}
                   returnKeyType="done"
                   editable={!adding}
@@ -241,8 +264,8 @@ export default function TodoScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.brand} colors={[c.brandSolid]} />}
         ListEmptyComponent={
           q.trim()
-            ? <Empty icon="search-outline" title="Eşleşen todo yok" text="Aramayı temizleyip tekrar deneyebilirsin." />
-            : <Empty icon="checkbox-outline" title={tab === 'open' ? 'Açık todo yok' : 'Henüz biten yok'} text="DerinAI ile konuşurken bir iş söylediğinde burada görünür." />
+            ? <Empty icon="search-outline" title="Eşleşen görev yok" text="Aramayı temizleyip tekrar deneyebilirsin." />
+            : <Empty icon="checkbox-outline" title={tab === 'open' ? 'Açık görev yok' : 'Henüz biten görev yok'} text="DerinAI ile konuşurken bir görev söylediğinde burada görünür." />
         }
         renderItem={({ item: t }) => {
           const mine = authors[t.id] === uid;
@@ -253,7 +276,7 @@ export default function TodoScreen() {
           const toggling = togglingId === t.id;
           return (
             <Pressable onLongPress={() => mine && remove(t)} delayLongPress={400}
-              style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 12, borderRadius: 14, borderWidth: focused ? 2 : 1, borderColor: focused ? c.brand : c.border, backgroundColor: focused ? c.brandSoft : c.surface }}>
+              style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 12, borderRadius: 12, borderWidth: focused ? 2 : 1, borderColor: focused ? c.brand : c.border, backgroundColor: focused ? c.brandSoft : c.surface }}>
               <Pressable
                 onPress={() => (canToggle ? toggle(t) : Alert.alert('İşaretlenemez', 'Yalnızca ekleyen ya da atanan kişi işaretleyebilir.'))}
                 disabled={toggling}
@@ -273,7 +296,7 @@ export default function TodoScreen() {
                 </View>
               </Pressable>
               <View style={{ flex: 1, gap: 4 }}>
-                <Text style={{ color: t.done ? c.muted : c.text, fontSize: 15, textDecorationLine: t.done ? 'line-through' : 'none' }}>{t.text}</Text>
+                <Text style={{ color: t.done ? c.muted : c.text, fontSize: 15, lineHeight: 21, textDecorationLine: t.done ? 'line-through' : 'none' }}>{t.text}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                   <Text style={{ color: c.muted, fontSize: 12 }}>
                     {(role === 'captain' || mine) && author ? (mine ? 'Sen' : author.display_name) : 'Takım'}

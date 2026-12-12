@@ -3,11 +3,12 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider, useApp } from '../state/app';
-import { useColors } from '../lib/theme';
+import { useColors, useIsDark } from '../lib/theme';
 import { subscribeNotificationResponses } from '../lib/notifications';
 
 function RootStack() {
   const c = useColors();
+  const dark = useIsDark();
   const { ready, session } = useApp();
 
   useEffect(() => {
@@ -17,9 +18,12 @@ function RootStack() {
 
   return (
     <>
-      <StatusBar style="light" />
+      <StatusBar style={dark ? 'light' : 'dark'} />
       <Stack screenOptions={{
-        headerStyle: { backgroundColor: c.header }, headerTintColor: '#fff', headerTitleStyle: { fontWeight: '700' },
+        headerStyle: { backgroundColor: c.surface },
+        headerTintColor: c.text,
+        headerTitleStyle: { fontWeight: '700', fontSize: 17, color: c.text },
+        headerShadowVisible: false,
         contentStyle: { backgroundColor: c.bg },
       }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
