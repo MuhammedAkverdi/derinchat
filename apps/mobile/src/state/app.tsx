@@ -11,8 +11,9 @@ export interface Profile { id: string; display_name: string; avatar_color: strin
 export interface Team { id: string; name: string; invite_code: string }
 export interface Member { team_id: string; user_id: string; role: 'captain' | 'member' }
 export interface Unit { id: string; team_id: string; name: string; created_at: string }
-export interface UnitMember { unit_id: string; team_id: string; user_id: string }
-export interface Channel { id: string; name: string; topic: string }
+export type UnitRole = 'unit_captain' | 'member';
+export interface UnitMember { unit_id: string; team_id: string; user_id: string; role?: UnitRole }
+export interface Channel { id: string; name: string; topic: string; unit_id?: string | null }
 export interface Conversation { id: string; title: string; updated_at: string }
 export interface Todo { id: string; text: string; raw_text: string | null; source: string; assignee_id: string | null; due_date: string | null; done: boolean; created_at: string; source_ref: any }
 export interface AiStatus { online: boolean; main: { label: string } | null }
@@ -268,8 +269,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const a = p.new as any; setAuthors(x => ({ ...x, [a.todo_id]: a.user_id }));
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'team_members', filter: `team_id=eq.${team.id}` }, () => reloadTeam())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'units', filter: `team_id=eq.${team.id}` }, () => { void loadUnits(team.id); })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'unit_members', filter: `team_id=eq.${team.id}` }, () => { void loadUnits(team.id); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'units', filter: `team_id=eq.${team.id}` }, () => { void reloadTeam(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'unit_members', filter: `team_id=eq.${team.id}` }, () => { void reloadTeam(); })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'channels', filter: `team_id=eq.${team.id}` }, () => reloadTeam())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations', filter: `user_id=eq.${uid}` }, () => reloadConversations())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'channel_messages', filter: `team_id=eq.${team.id}` }, p => {
@@ -287,7 +288,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
       });
     return () => { supabase.removeChannel(ch); };
-  }, [team, uid, reloadTeam, reloadConversations, loadUnits]);
+  }, [team, uid, reloadTeam, reloadConversations]);
 
   const on = useCallback((table: string, cb: Listener) => {
     if (!listeners.current.has(table)) listeners.current.set(table, new Set());

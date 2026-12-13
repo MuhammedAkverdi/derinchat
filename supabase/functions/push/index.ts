@@ -262,26 +262,40 @@ Deno.serve(async (req: Request) => {
         return json({ skipped: true, reason: 'no_mention' });
       }
 
-      const memberRows = await sbGet<{ user_id: string }>(
-        supabaseUrl,
-        serviceKey,
-        `team_members?select=user_id&team_id=eq.${encodeURIComponent(teamId)}`,
-      );
-      const memberIds = memberRows.map(m => m.user_id);
-      if (!memberIds.length) return json({ skipped: true, reason: 'no_members' });
-
-      const [profiles, channels] = await Promise.all([
-        sbGet<{ id: string; display_name: string }>(
+      const [memberRows, channels] = await Promise.all([
+        sbGet<{ user_id: string; role: string }>(
           supabaseUrl,
           serviceKey,
-          `profiles?select=id,display_name&id=in.(${memberIds.join(',')})`,
+          `team_members?select=user_id,role&team_id=eq.${encodeURIComponent(teamId)}`,
         ),
-        sbGet<{ name: string }>(
+        sbGet<{ name: string; unit_id: string | null }>(
           supabaseUrl,
           serviceKey,
-          `channels?select=name&id=eq.${encodeURIComponent(channelId)}&limit=1`,
+          `channels?select=name,unit_id&id=eq.${encodeURIComponent(channelId)}&limit=1`,
         ),
       ]);
+      const channelRow = channels[0];
+      if (!channelRow) return json({ skipped: true, reason: 'channel_not_found' });
+
+      let memberIds = memberRows.map(m => m.user_id);
+      if (channelRow.unit_id) {
+        const unitRows = await sbGet<{ user_id: string }>(
+          supabaseUrl,
+          serviceKey,
+          `unit_members?select=user_id&unit_id=eq.${encodeURIComponent(channelRow.unit_id)}`,
+        );
+        const unitSet = new Set(unitRows.map(u => u.user_id));
+        memberIds = memberRows
+          .filter(m => m.role === 'captain' || unitSet.has(m.user_id))
+          .map(m => m.user_id);
+      }
+      if (!memberIds.length) return json({ skipped: true, reason: 'no_members' });
+
+      const profiles = await sbGet<{ id: string; display_name: string }>(
+        supabaseUrl,
+        serviceKey,
+        `profiles?select=id,display_name&id=in.(${memberIds.join(',')})`,
+      );
 
       recipients = findMentionedUserIds(content, profiles, senderId);
       if (!recipients.length) return json({ skipped: true, reason: 'no_matching_member' });

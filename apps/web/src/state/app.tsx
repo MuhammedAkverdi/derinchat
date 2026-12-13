@@ -191,6 +191,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const a = p.new as TodoAuthor; setAuthors(x => ({ ...x, [a.todo_id]: a.user_id }));
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'team_members', filter: `team_id=eq.${team.id}` }, () => reloadTeam())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'channels', filter: `team_id=eq.${team.id}` }, () => reloadTeam())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'units', filter: `team_id=eq.${team.id}` }, () => reloadTeam())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'unit_members', filter: `team_id=eq.${team.id}` }, () => reloadTeam())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'ai_accounts', filter: `team_id=eq.${team.id}` }, p => { emit('ai_accounts')(p); refreshAiStatus(); })

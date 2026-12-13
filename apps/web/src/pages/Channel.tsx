@@ -1,7 +1,7 @@
 // Takım sohbeti: kanal mesajları, @derinai ile AI çağırma, @kişi etiketleme
 import { useEffect, useMemo, useState } from 'react';
 import { Navigate, useLocation, useParams } from 'react-router-dom';
-import { Hash, Users } from 'lucide-react';
+import { Hash, Lock, Users } from 'lucide-react';
 import { supabase, errText } from '../lib/supabase';
 import { useApp } from '../state/app';
 import type { AiJob, ChannelMessage } from '../lib/types';
@@ -15,7 +15,7 @@ export function ChannelPage() {
   const { name } = useParams();
   const loc = useLocation();
   const toast = useToast();
-  const { channels, team, session, profiles, members, on, markRead } = useApp();
+  const { channels, team, session, profiles, members, unitMembers, on, markRead } = useApp();
   const uid = session!.user.id;
   const channel = channels.find(c => c.name === name);
   const [msgs, setMsgs] = useState<ChannelMessage[] | null>(null);
@@ -52,10 +52,26 @@ export function ChannelPage() {
     return () => { off1(); off2(); };
   }, [on, channel, uid, markRead]);
 
+  const unitRoleByUser = useMemo(() => {
+    if (!channel?.unit_id) return new Map<string, 'unit_captain' | 'member'>();
+    return new Map(
+      unitMembers
+        .filter(um => um.unit_id === channel.unit_id)
+        .map(um => [um.user_id, um.role] as const),
+    );
+  }, [channel?.unit_id, unitMembers]);
+
+  const channelMembers = useMemo(() => {
+    if (!channel?.unit_id) return members;
+    return members.filter(m => m.role === 'captain' || unitRoleByUser.has(m.user_id));
+  }, [channel?.unit_id, members, unitRoleByUser]);
+
   const mentions = useMemo(() => [
     { key: 'derinai', label: 'DerinAI', ai: true },
-    ...members.filter(m => m.user_id !== uid && profiles[m.user_id]).map(m => ({ key: handle(profiles[m.user_id].display_name), label: profiles[m.user_id].display_name, color: profiles[m.user_id].avatar_color })),
-  ], [members, profiles, uid]);
+    ...channelMembers
+      .filter(m => m.user_id !== uid && profiles[m.user_id])
+      .map(m => ({ key: handle(profiles[m.user_id].display_name), label: profiles[m.user_id].display_name, color: profiles[m.user_id].avatar_color })),
+  ], [channelMembers, profiles, uid]);
 
   const chat: ChatMsg[] = useMemo(() => (msgs ?? []).map(m => {
     const p = m.user_id ? profiles[m.user_id] : null;
@@ -64,6 +80,7 @@ export function ChannelPage() {
   }), [msgs, profiles, uid]);
 
   if (!channel) return channels.length ? <Navigate to={`/kanal/${channels[0].name}`} replace /> : null;
+  const ChannelIcon = channel.unit_id ? Lock : Hash;
 
   async function send(text: string) {
     const tmp: ChannelMessage = { id: `tmp-${Date.now()}`, channel_id: channel!.id, team_id: team!.id, user_id: uid, content: text, meta: {}, created_at: new Date().toISOString() };
@@ -82,7 +99,7 @@ export function ChannelPage() {
   return (
     <>
       <PageHeader
-        icon={<Hash className="size-[18px]" />}
+        icon={<ChannelIcon className="size-[18px]" aria-hidden="true" />}
         title={channel.name}
         subtitle={channel.topic?.trim() || undefined}
         actions={
@@ -94,7 +111,7 @@ export function ChannelPage() {
             className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line/70 bg-surface px-2.5 text-[13px] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-ink md:min-h-9"
           >
             <Users className="size-4" />
-            <span className="tabular-nums">{members.length}</span>
+            <span className="tabular-nums">{channelMembers.length}</span>
           </button>
         }
       />
@@ -108,7 +125,7 @@ export function ChannelPage() {
           footer={jobs.length ? <Typing label="DerinAI cevap yazıyor" /> : null}
           empty={
             <div className="fade-in mx-auto my-auto max-w-md py-12 text-center">
-              <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-brand-soft text-brand"><Hash className="size-6" /></div>
+              <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-brand-soft text-brand"><ChannelIcon className="size-6" aria-hidden="true" /></div>
               <h2 className="mt-4 text-xl font-semibold tracking-[-0.015em]">#{channel.name} kanalına hoş geldin</h2>
               <p className="mt-2 text-sm text-muted">Takımınla burada yazış. Yardım gerektiğinde mesajında DerinAI&apos;ı etiketleyebilirsin.</p>
               <div className="mt-4 rounded-xl border border-line bg-surface px-4 py-3 text-left text-[13px] text-muted">
@@ -119,12 +136,13 @@ export function ChannelPage() {
         />
       )}
       <Composer onSend={send} placeholder={`#${channel.name} kanalına yaz · AI için @derinai`} mentions={mentions} voiceContext="channel" autoFocus />
-      <Modal open={membersOpen} onClose={() => setMembersOpen(false)} title={`#${channel.name} üyeleri (${members.length})`}>
+      <Modal open={membersOpen} onClose={() => setMembersOpen(false)} title={`#${channel.name} üyeleri (${channelMembers.length})`}>
         <div className="space-y-1">
-          {members.map(m => {
+          {channelMembers.map(m => {
             const profile = profiles[m.user_id];
             const displayName = profile?.display_name ?? 'Üye';
             const isMe = m.user_id === uid;
+            const unitRole = unitRoleByUser.get(m.user_id);
             return (
               <div key={m.user_id} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-surface-2/60">
                 <Avatar name={displayName} color={profile?.avatar_color} size={36} />
@@ -135,7 +153,10 @@ export function ChannelPage() {
                   </div>
                   <p className="truncate text-xs text-muted">@{handle(displayName)}</p>
                 </div>
-                {m.role === 'captain' && <Badge tone="brand">Kaptan</Badge>}
+                <div className="flex shrink-0 items-center gap-1">
+                  {unitRole === 'unit_captain' && <Badge tone="brand">Birim Kaptanı</Badge>}
+                  {m.role === 'captain' && <Badge tone="brand">Kaptan</Badge>}
+                </div>
               </div>
             );
           })}

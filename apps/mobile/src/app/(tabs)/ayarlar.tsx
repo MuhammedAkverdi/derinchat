@@ -21,6 +21,85 @@ const THEME_OPTIONS: { key: ThemePref; label: string }[] = [
   { key: 'dark', label: 'Koyu' },
 ];
 
+type UnitRoleChoice = 'unit_captain' | 'member' | 'none';
+const UNIT_ROLE_OPTIONS: { key: UnitRoleChoice; label: string }[] = [
+  { key: 'none', label: 'Yok' },
+  { key: 'member', label: 'Üye' },
+  { key: 'unit_captain', label: 'B. Kaptanı' },
+];
+
+function UnitRoleChips({
+  value,
+  onChange,
+  disabled,
+  labelPrefix,
+}: {
+  value: UnitRoleChoice;
+  onChange: (next: UnitRoleChoice) => void;
+  disabled?: boolean;
+  labelPrefix: string;
+}) {
+  const c = useColors();
+  return (
+    <View style={{ flexDirection: 'row', gap: 6 }}>
+      {UNIT_ROLE_OPTIONS.map(opt => {
+        const selected = value === opt.key;
+        const bg = !selected
+          ? c.sidebar
+          : opt.key === 'unit_captain'
+            ? c.okSoft
+            : opt.key === 'member'
+              ? c.brandSoft
+              : c.surface2;
+        const borderColor = !selected
+          ? c.border
+          : opt.key === 'unit_captain'
+            ? c.ok
+            : opt.key === 'member'
+              ? c.brand
+              : c.muted;
+        const fg = !selected
+          ? c.muted
+          : opt.key === 'unit_captain'
+            ? c.ok
+            : opt.key === 'member'
+              ? c.brand
+              : c.text;
+        return (
+          <Pressable
+            key={opt.key}
+            onPress={() => onChange(opt.key)}
+            disabled={disabled}
+            accessibilityRole="button"
+            accessibilityLabel={`${labelPrefix}: ${opt.label}`}
+            accessibilityState={{ selected, disabled: Boolean(disabled) }}
+            style={({ pressed }) => ({
+              flex: 1,
+              minHeight: 44,
+              minWidth: 44,
+              paddingHorizontal: 8,
+              borderRadius: 9,
+              borderWidth: 1,
+              borderColor,
+              backgroundColor: bg,
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
+            })}
+          >
+            <Text
+              numberOfLines={1}
+              style={{ color: fg, fontSize: 12.5, fontWeight: selected ? '700' : '600' }}
+            >
+              {opt.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export default function Ayarlar() {
   const c = useColors();
   const { pref, setPref } = useThemePref();
@@ -38,7 +117,8 @@ export default function Ayarlar() {
   const [delErr, setDelErr] = useState('');
   const [unitName, setUnitName] = useState('');
   const [unitModalUser, setUnitModalUser] = useState<{ id: string; name: string } | null>(null);
-  const [unitSel, setUnitSel] = useState<string[]>([]);
+  const [unitSel, setUnitSel] = useState<Record<string, UnitRoleChoice>>({});
+  const [manageUnitId, setManageUnitId] = useState<string | null>(null);
   const [pushPerm, setPushPerm] = useState<PushPermState>('undetermined');
   const [checkingUpdate, setCheckingUpdate] = useState(false);
 
@@ -257,7 +337,7 @@ export default function Ayarlar() {
     if (teamBusy) return;
     Alert.alert(
       'Birimi sil',
-      `"${name}" birimi silinecek ve üyelerden kaldırılacak.`,
+      `"${name}" birimi, özel kanalı ve mesajları kalıcı olarak silinecek.`,
       [
         { text: 'Vazgeç', style: 'cancel' },
         { text: 'Sil', style: 'destructive', onPress: () => { void runUnitRpc('delete_unit', { unit: unitId }); } },
@@ -266,26 +346,77 @@ export default function Ayarlar() {
   }
 
   function openUnitModal(userId: string, displayName: string) {
-    setUnitSel(unitMembers.filter(um => um.user_id === userId).map(um => um.unit_id));
+    const initial: Record<string, UnitRoleChoice> = {};
+    for (const u of units) {
+      const existing = unitMembers.find(um => um.unit_id === u.id && um.user_id === userId);
+      initial[u.id] = existing ? (existing.role === 'unit_captain' ? 'unit_captain' : 'member') : 'none';
+    }
+    setUnitSel(initial);
     setUnitModalUser({ id: userId, name: displayName });
   }
 
-  function toggleUnitSel(unitId: string) {
-    setUnitSel(sel => (sel.includes(unitId) ? sel.filter(x => x !== unitId) : [...sel, unitId]));
+  function setUnitChoice(unitId: string, choice: UnitRoleChoice) {
+    setUnitSel(prev => ({ ...prev, [unitId]: choice }));
   }
 
   async function saveMemberUnits() {
-    if (!team || !unitModalUser) return;
-    const validIds = unitSel.filter(id => units.some(u => u.id === id));
-    if (await runUnitRpc('set_member_units', { t: team.id, u: unitModalUser.id, unit_ids: validIds })) {
+    if (!team || !unitModalUser || teamBusy) return;
+    const changes: { unitId: string; nextRole: UnitRoleChoice }[] = [];
+    for (const u of units) {
+      const existing = unitMembers.find(um => um.unit_id === u.id && um.user_id === unitModalUser.id);
+      const prevRole: UnitRoleChoice = existing ? (existing.role === 'unit_captain' ? 'unit_captain' : 'member') : 'none';
+      const nextRole: UnitRoleChoice = unitSel[u.id] ?? 'none';
+      if (nextRole !== prevRole) {
+        changes.push({ unitId: u.id, nextRole });
+      }
+    }
+    if (changes.length === 0) {
+      setUnitModalUser(null);
+      return;
+    }
+    // 10 birim sınırına takılmamak için önce çıkarmaları ('none') uygula
+    changes.sort((a, b) => (a.nextRole === 'none' ? -1 : 1) - (b.nextRole === 'none' ? -1 : 1));
+    setTeamRpcBusy(true);
+    try {
+      let hadSuccess = false;
+      for (const ch of changes) {
+        const { error } = await supabase.rpc('set_unit_member', {
+          unit: ch.unitId,
+          u: unitModalUser.id,
+          member_role: ch.nextRole,
+        });
+        if (error) {
+          if (hadSuccess) await reloadTeam();
+          Alert.alert('Hata', errText(error));
+          return;
+        }
+        hadSuccess = true;
+      }
+      await reloadTeam();
       hapticSuccess();
       setUnitModalUser(null);
+    } catch (e) {
+      Alert.alert('Hata', errText(e));
+    } finally {
+      setTeamRpcBusy(false);
     }
   }
 
-  function memberUnits(userId: string) {
-    const ids = new Set(unitMembers.filter(um => um.user_id === userId).map(um => um.unit_id));
-    return units.filter(u => ids.has(u.id));
+  async function setUnitMemberRole(unitId: string, userId: string, memberRole: UnitRoleChoice) {
+    if (await runUnitRpc('set_unit_member', { unit: unitId, u: userId, member_role: memberRole })) {
+      hapticSuccess();
+    }
+  }
+
+  function memberUnits(userId: string): { id: string; name: string; role: 'unit_captain' | 'member' }[] {
+    const roleMap = new Map(
+      unitMembers
+        .filter(um => um.user_id === userId)
+        .map(um => [um.unit_id, um.role === 'unit_captain' ? ('unit_captain' as const) : ('member' as const)]),
+    );
+    return units
+      .filter(u => roleMap.has(u.id))
+      .map(u => ({ id: u.id, name: u.name, role: roleMap.get(u.id)! }));
   }
 
   function confirmLeaveTeam() {
@@ -349,6 +480,13 @@ export default function Ayarlar() {
   const label = { color: c.muted, fontSize: 13 } as const;
   const sectionLabel = { fontSize: 11.5, fontWeight: '700', letterSpacing: 0.6, color: c.muted } as const;
   const visibleMembers = members.filter(m => Boolean(profiles[m.user_id]));
+  const uid = session?.user.id;
+  const isTeamCaptain = role === 'captain';
+  const myCaptainUnitIds = new Set(
+    uid ? unitMembers.filter(um => um.user_id === uid && um.role === 'unit_captain').map(um => um.unit_id) : [],
+  );
+  const visibleUnits = isTeamCaptain ? units : units.filter(u => myCaptainUnitIds.has(u.id));
+  const manageUnit = visibleUnits.find(u => u.id === manageUnitId) ?? null;
   const supportRows: {
     key: string;
     icon: keyof typeof Ionicons.glyphMap;
@@ -504,7 +642,13 @@ export default function Ayarlar() {
                       {(m.role === 'captain' || memberUnits(m.user_id).length > 0) && (
                         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
                           {m.role === 'captain' && <Badge tone="brand" label="KAPTAN" />}
-                          {memberUnits(m.user_id).map(u => <Badge key={u.id} tone="neutral" label={u.name} />)}
+                          {memberUnits(m.user_id).map(u => (
+                            <Badge
+                              key={u.id}
+                              tone={u.role === 'unit_captain' ? 'ok' : 'neutral'}
+                              label={u.role === 'unit_captain' ? `${u.name} · Kaptan` : u.name}
+                            />
+                          ))}
                         </View>
                       )}
                     </View>
@@ -583,42 +727,49 @@ export default function Ayarlar() {
           </Card>
         </View>
 
-        {role === 'captain' && team && (
+        {team && (isTeamCaptain || visibleUnits.length > 0) && (
           <View style={{ gap: 6 }}>
             <Text style={sectionLabel}>BİRİMLER</Text>
             <Card>
-              <Text style={label}>Elektronik, Yazılım gibi birimler oluştur; üyelere TAKIM bölümünden ata.</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
-                <View style={{ flex: 1 }}>
-                  <Input label="Birim adı" value={unitName} onChangeText={setUnitName} maxLength={40} />
+              <Text style={label}>
+                {isTeamCaptain
+                  ? 'Elektronik, Yazılım gibi birimler oluştur; her biri için otomatik özel kanal açılır.'
+                  : 'Kaptanı olduğun birimlerin üyelerini yönetebilirsin.'}
+              </Text>
+              {isTeamCaptain && (
+                <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+                  <View style={{ flex: 1 }}>
+                    <Input label="Birim adı" value={unitName} onChangeText={setUnitName} maxLength={40} />
+                  </View>
+                  <Button
+                    title="Ekle"
+                    style={{ minHeight: 44 }}
+                    loading={teamRpcBusy}
+                    disabled={!unitName.trim() || teamBusy}
+                    onPress={addUnit}
+                  />
                 </View>
-                <Button
-                  title="Ekle"
-                  style={{ minHeight: 44 }}
-                  loading={teamRpcBusy}
-                  disabled={!unitName.trim() || teamBusy}
-                  onPress={addUnit}
-                />
-              </View>
-              {units.length === 0 ? (
+              )}
+              {visibleUnits.length === 0 ? (
                 <Text style={label}>Henüz birim yok.</Text>
-              ) : units.map((u, idx) => (
+              ) : visibleUnits.map((u, idx) => (
                 <View
                   key={u.id}
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
-                    gap: 10,
+                    gap: 6,
                     borderTopWidth: idx > 0 ? 1 : 0,
                     borderTopColor: c.border,
+                    paddingTop: idx > 0 ? 6 : 0,
                   }}
                 >
-                  <Text style={{ color: c.text, flex: 1 }}>{u.name}</Text>
+                  <Text style={{ color: c.text, flex: 1, fontWeight: '500' }}>{u.name}</Text>
                   <Pressable
-                    onPress={() => confirmDeleteUnit(u.id, u.name)}
+                    onPress={() => setManageUnitId(u.id)}
                     disabled={teamBusy}
                     accessibilityRole="button"
-                    accessibilityLabel={`${u.name} birimini sil`}
+                    accessibilityLabel={`${u.name} birimi üyelerini yönet`}
                     style={({ pressed }) => ({
                       minHeight: 44,
                       minWidth: 44,
@@ -629,8 +780,27 @@ export default function Ayarlar() {
                       opacity: teamBusy ? 0.5 : pressed ? 0.7 : 1,
                     })}
                   >
-                    <Text style={{ color: c.danger, fontSize: 13.5, fontWeight: '600' }}>Sil</Text>
+                    <Text style={{ color: c.brand, fontSize: 13.5, fontWeight: '600' }}>Üyeler</Text>
                   </Pressable>
+                  {isTeamCaptain && (
+                    <Pressable
+                      onPress={() => confirmDeleteUnit(u.id, u.name)}
+                      disabled={teamBusy}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${u.name} birimini sil`}
+                      style={({ pressed }) => ({
+                        minHeight: 44,
+                        minWidth: 44,
+                        paddingHorizontal: 10,
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        borderRadius: 8,
+                        opacity: teamBusy ? 0.5 : pressed ? 0.7 : 1,
+                      })}
+                    >
+                      <Text style={{ color: c.danger, fontSize: 13.5, fontWeight: '600' }}>Sil</Text>
+                    </Pressable>
+                  )}
                 </View>
               ))}
             </Card>
@@ -803,29 +973,25 @@ export default function Ayarlar() {
               <Text style={{ color: c.text, fontSize: 17, fontWeight: '700' }}>{unitModalUser?.name} · Birimler</Text>
               {units.length === 0 ? (
                 <Text style={label}>Önce BİRİMLER bölümünden birim oluştur.</Text>
-              ) : units.map(u => {
-                const checked = unitSel.includes(u.id);
-                return (
-                  <Pressable
-                    key={u.id}
-                    onPress={() => toggleUnitSel(u.id)}
-                    accessibilityRole="checkbox"
-                    accessibilityLabel={u.name}
-                    accessibilityState={{ checked }}
-                    style={({ pressed }) => ({
-                      minHeight: 44,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 10,
-                      borderRadius: 8,
-                      backgroundColor: pressed ? c.surface2 : 'transparent',
-                    })}
-                  >
-                    <Ionicons name={checked ? 'checkbox' : 'square-outline'} size={24} color={checked ? c.brand : c.muted} />
-                    <Text style={{ color: c.text, flex: 1, fontSize: 15 }}>{u.name}</Text>
-                  </Pressable>
-                );
-              })}
+              ) : units.map((u, idx) => (
+                <View
+                  key={u.id}
+                  style={{
+                    gap: 8,
+                    borderTopWidth: idx > 0 ? 1 : 0,
+                    borderTopColor: c.border,
+                    paddingTop: idx > 0 ? 10 : 0,
+                  }}
+                >
+                  <Text style={{ color: c.text, fontSize: 15, fontWeight: '600' }}>{u.name}</Text>
+                  <UnitRoleChips
+                    value={unitSel[u.id] ?? 'none'}
+                    disabled={teamRpcBusy}
+                    labelPrefix={u.name}
+                    onChange={next => setUnitChoice(u.id, next)}
+                  />
+                </View>
+              ))}
               <View style={{ flexDirection: 'row', gap: 10 }}>
                 <Button
                   title="Vazgeç"
@@ -842,6 +1008,119 @@ export default function Ayarlar() {
                   onPress={saveMemberUnits}
                 />
               </View>
+            </Card>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      <Modal visible={manageUnit !== null} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={() => { if (!teamRpcBusy) setManageUnitId(null); }}>
+        <KeyboardAvoidingView
+          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }}
+          behavior="padding"
+          automaticOffset
+        >
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            bounces={false}
+            contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 20 }}
+          >
+            <Card style={{ width: '100%', maxWidth: 420, alignSelf: 'center' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <Text style={{ color: c.text, fontSize: 17, fontWeight: '700', flex: 1 }}>
+                  {manageUnit?.name} · Üyeler
+                </Text>
+                <Pressable
+                  onPress={() => setManageUnitId(null)}
+                  disabled={teamRpcBusy}
+                  accessibilityRole="button"
+                  accessibilityLabel="Kapat"
+                  style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10 }}
+                >
+                  <Ionicons name="close" size={20} color={c.muted} />
+                </Pressable>
+              </View>
+              {manageUnit && visibleMembers.map((m, idx) => {
+                const profile = profiles[m.user_id];
+                const existing = unitMembers.find(um => um.unit_id === manageUnit.id && um.user_id === m.user_id);
+                const currentRole: UnitRoleChoice = existing
+                  ? (existing.role === 'unit_captain' ? 'unit_captain' : 'member')
+                  : 'none';
+                return (
+                  <View
+                    key={m.user_id}
+                    style={{
+                      gap: 8,
+                      borderTopWidth: idx > 0 ? 1 : 0,
+                      borderTopColor: c.border,
+                      paddingTop: idx > 0 ? 10 : 0,
+                    }}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <Avatar name={profile.display_name} color={profile.avatar_color} size={30} />
+                      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                        <Text style={{ color: c.text, fontSize: 15, fontWeight: '600' }}>{profile.display_name}</Text>
+                        {m.role === 'captain' && <Badge tone="brand" label="KAPTAN" />}
+                      </View>
+                      {!isTeamCaptain && (
+                        currentRole === 'unit_captain' ? (
+                          <Badge tone="ok" label="B. Kaptanı" />
+                        ) : (
+                          <Pressable
+                            onPress={() => {
+                              const nextRole: UnitRoleChoice = currentRole === 'member' ? 'none' : 'member';
+                              void setUnitMemberRole(manageUnit.id, m.user_id, nextRole);
+                            }}
+                            disabled={teamBusy}
+                            accessibilityRole="button"
+                            accessibilityLabel={`${profile.display_name} ${currentRole === 'member' ? 'çıkar' : 'ekle'}`}
+                            style={({ pressed }) => ({
+                              minHeight: 44,
+                              minWidth: 68,
+                              paddingHorizontal: 14,
+                              borderRadius: 10,
+                              borderWidth: 1,
+                              borderColor: currentRole === 'member' ? c.danger : c.brand,
+                              backgroundColor: currentRole === 'member' ? c.dangerSoft : c.brandSoft,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              opacity: teamBusy ? 0.5 : pressed ? 0.8 : 1,
+                            })}
+                          >
+                            <Text
+                              style={{
+                                color: currentRole === 'member' ? c.danger : c.brand,
+                                fontSize: 13.5,
+                                fontWeight: '600',
+                              }}
+                            >
+                              {currentRole === 'member' ? 'Çıkar' : 'Ekle'}
+                            </Text>
+                          </Pressable>
+                        )
+                      )}
+                    </View>
+                    {isTeamCaptain && (
+                      <UnitRoleChips
+                        value={currentRole}
+                        disabled={teamBusy}
+                        labelPrefix={profile.display_name}
+                        onChange={next => {
+                          if (next !== currentRole) {
+                            void setUnitMemberRole(manageUnit.id, m.user_id, next);
+                          }
+                        }}
+                      />
+                    )}
+                  </View>
+                );
+              })}
+              <Button
+                title="Kapat"
+                variant="secondary"
+                style={{ minHeight: 44 }}
+                disabled={teamRpcBusy}
+                onPress={() => setManageUnitId(null)}
+              />
             </Card>
           </ScrollView>
         </KeyboardAvoidingView>

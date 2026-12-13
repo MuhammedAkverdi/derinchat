@@ -17,7 +17,7 @@ const HAS_DERINAI_MENTION_RE = /(^|[^\p{L}\p{N}_])@derinai([^\p{L}\p{N}_]|$)/iu;
 
 export default function Takim() {
   const c = useColors();
-  const { channels, team, role, session, members, profiles, on, aiStatus, unread, markChannelRead, reloadTeam } = useApp();
+  const { channels, team, role, session, members, profiles, unitMembers, on, aiStatus, unread, markChannelRead, reloadTeam } = useApp();
   const uid = session?.user.id;
   const { channel: paramChannelId } = useLocalSearchParams<{ channel?: string }>();
   const [chId, setChId] = useState<string | null>(paramChannelId ?? null);
@@ -151,11 +151,16 @@ export default function Takim() {
     };
   }, [pending, channel?.id, uid]);
 
+  const unitId = channel?.unit_id ?? null;
   const mentions: ChatMention[] = useMemo(() => {
     const usedKeys = new Set<string>(['derinai']);
     const out: ChatMention[] = [{ id: 'ai:derinai', key: 'derinai', label: 'DerinAI', ai: true }];
+    const unitMemberIds = unitId
+      ? new Set(unitMembers.filter(um => um.unit_id === unitId).map(um => um.user_id))
+      : null;
     for (const m of members) {
       if (m.user_id === uid) continue;
+      if (unitMemberIds && m.role !== 'captain' && !unitMemberIds.has(m.user_id)) continue;
       const p = profiles[m.user_id];
       if (!p) continue;
       const base = mentionHandle(p.display_name);
@@ -169,7 +174,7 @@ export default function Takim() {
       });
     }
     return out;
-  }, [members, profiles, uid]);
+  }, [members, profiles, uid, unitId, unitMembers]);
 
   const chat: ChatMsg[] = useMemo(() => (msgs ?? []).map(m => {
     const p = m.user_id ? profiles[m.user_id] : null;
@@ -274,7 +279,7 @@ export default function Takim() {
                 key={x.id}
                 onPress={() => { if (!selected) setChId(x.id); }}
                 accessibilityRole="button"
-                accessibilityLabel={`#${x.name} kanalı`}
+                accessibilityLabel={x.unit_id ? `${x.name} özel birim kanalı` : `#${x.name} kanalı`}
                 accessibilityState={{ selected }}
                 style={({ pressed }) => ({
                   minHeight: 44,
@@ -286,10 +291,14 @@ export default function Takim() {
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: 3,
+                  gap: 4,
                 })}
               >
-                <Text style={{ color: selected ? c.brand : c.muted, fontWeight: '700', fontSize: 14 }}>#</Text>
+                {x.unit_id ? (
+                  <Ionicons name="lock-closed-outline" size={14} color={selected ? c.brand : c.muted} />
+                ) : (
+                  <Text style={{ color: selected ? c.brand : c.muted, fontWeight: '700', fontSize: 14 }}>#</Text>
+                )}
                 <Text style={{ color: selected ? c.brand : c.muted, fontWeight: selected ? '700' : '600', fontSize: 14 }}>{x.name}</Text>
                 {!selected && unreadCount > 0 && (
                   <View

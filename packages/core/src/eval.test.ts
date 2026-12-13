@@ -511,13 +511,18 @@ test('eval 31b: TAKIM satırı güncel kaptanı taşır ve kaptan yoksa satır d
   assert.ok(!noCaptain.split('\n')[0].includes('KAPTAN'));
   assert.ok(buildPrompt(makeJob({ team: { id: 't', name: 'Ekip', members: ['Ali'], captain: 'Ali' } })).system.includes('GÜNCEL kaptan'));
 });
-test('eval 31c: TAKIM satırı birimleri taşır, sınırlar ve sınır etiketlerini kaçırır', () => {
-  const units = [{ name: 'Elektronik', members: ['Ali', 'Veli'] }, { name: 'Yazılım', members: [] }];
-  const line = contextBlock(makeJob({ team: { id: 't', name: 'Ekip', members: ['Ali', 'Veli'], captain: 'Ali', units } })).split('\n')[0];
-  assert.ok(line.includes('BİRİMLER: Elektronik (Ali, Veli); Yazılım (üye yok)'), line);
+test('eval 31c: TAKIM satırı birimleri (kaptan + üye) taşır, sınırlar ve sınır etiketlerini kaçırır', () => {
+  const units = [
+    { name: 'Elektronik', captains: ['Zeynep'], members: ['Ali', 'Veli'] },
+    { name: 'Yazılım', members: [] },
+  ];
+  const line = contextBlock(makeJob({ team: { id: 't', name: 'Ekip', members: ['Ali', 'Veli', 'Zeynep'], captain: 'Ali', units } })).split('\n')[0];
+  assert.ok(line.includes('BİRİMLER: Elektronik (Birim Kaptanı: Zeynep; Üyeler: Ali, Veli); Yazılım (üye yok)'), line);
+  const membersOnly = contextBlock(makeJob({ team: { id: 't', name: 'Ekip', members: ['Ali'], units: [{ name: 'Mekanik', members: ['Ali'] }] } })).split('\n')[0];
+  assert.ok(membersOnly.includes('BİRİMLER: Mekanik (Ali)'), membersOnly);
   const none = contextBlock(makeJob({ team: { id: 't', name: 'Ekip', members: ['Ali'], units: [] } })).split('\n')[0];
   assert.ok(!none.includes('BİRİMLER'));
-  const many = Array.from({ length: 30 }, (_, i) => ({ name: 'Birim' + i, members: ['Üye'] }));
+  const many = Array.from({ length: 30 }, (_, i) => ({ name: 'Birim' + i, captains: ['K'], members: ['Üye'] }));
   const lineMany = contextBlock(makeJob({ team: { id: 't', name: 'Ekip', members: ['Ali'], units: many } })).split('\n')[0];
   assert.ok(lineMany.includes('birim'), lineMany);
   assert.ok(lineMany.length < 1300, String(lineMany.length));

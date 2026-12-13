@@ -4,12 +4,12 @@ export interface Profile { id: string; display_name: string; avatar_color: strin
 export interface Team { id: string; name: string; invite_code: string; created_by: string; created_at: string }
 export interface Member { team_id: string; user_id: string; role: 'captain' | 'member'; joined_at: string }
 export interface Unit { id: string; team_id: string; name: string; created_at: string }
-export interface UnitMember { unit_id: string; team_id: string; user_id: string }
+export interface UnitMember { unit_id: string; team_id: string; user_id: string; role: 'unit_captain' | 'member' }
 export interface Conversation { id: string; team_id: string; user_id: string; title: string; created_at: string; updated_at: string }
 export interface AddedTodo { id: string; text: string }
 export interface MsgMeta { provider?: string; added?: AddedTodo[]; error?: boolean; for?: string; for_id?: string; reply_to?: string; job_id?: string }
 export interface AiMessage { id: string; conversation_id: string; team_id: string; user_id: string; role: 'user' | 'assistant'; content: string; meta: MsgMeta; created_at: string }
-export interface Channel { id: string; team_id: string; name: string; topic: string; created_at: string }
+export interface Channel { id: string; team_id: string; name: string; topic: string; created_at: string; unit_id?: string | null }
 export interface ChannelMessage { id: string; channel_id: string; team_id: string; user_id: string | null; content: string; meta: MsgMeta; created_at: string }
 export interface Todo {
   id: string; team_id: string; text: string; raw_text: string | null; source: 'ai_chat' | 'team_chat' | 'manual';

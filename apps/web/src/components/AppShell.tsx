@@ -1,7 +1,7 @@
 // Uygulama iskeleti: sol menü, sayfa, isteğe bağlı sağ todo paneli
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Sparkles, Hash, CheckSquare, Settings, Plus, Menu as MenuIcon, LogOut, Moon, Sun, Monitor, MessageSquare, MessageSquarePlus, Search, X, Keyboard, Brain, Zap } from 'lucide-react';
+import { Sparkles, Hash, Lock, CheckSquare, Settings, Plus, Menu as MenuIcon, LogOut, Moon, Sun, Monitor, MessageSquare, MessageSquarePlus, Search, X, Keyboard, Brain, Zap } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useApp } from '../state/app';
 import { cx } from '../lib/format';
@@ -287,17 +287,20 @@ function Sidebar({ onClose, onOpenHelp }: { onClose?: () => void; onOpenHelp: ()
           )}
         </div>
         <div className="space-y-0.5">
-          {channels.map(c => (
-            <NavLink key={c.id} to={`/kanal/${c.name}`} className={navItem}>
-              <Hash className="size-4 shrink-0 opacity-75" />
-              <span className={cx('flex-1 truncate', unread[c.id] ? 'font-semibold text-ink' : '')}>{c.name}</span>
-              {!!unread[c.id] && (
-                <span className="rounded-full bg-brand-solid px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums text-white">
-                  {unread[c.id]}
-                </span>
-              )}
-            </NavLink>
-          ))}
+          {channels.map(c => {
+            const ChannelIcon = c.unit_id ? Lock : Hash;
+            return (
+              <NavLink key={c.id} to={`/kanal/${c.name}`} className={navItem}>
+                <ChannelIcon className="size-4 shrink-0 opacity-75" aria-hidden="true" />
+                <span className={cx('flex-1 truncate', unread[c.id] ? 'font-semibold text-ink' : '')}>{c.name}</span>
+                {!!unread[c.id] && (
+                  <span className="rounded-full bg-brand-solid px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums text-white">
+                    {unread[c.id]}
+                  </span>
+                )}
+              </NavLink>
+            );
+          })}
         </div>
 
         <div className="mt-5">
@@ -412,9 +415,9 @@ const KIND_BADGE: Record<QuickSwitchItem['kind'], string> = {
   action: 'Eylem',
 };
 
-function QuickSwitchIcon({ item }: { item: QuickSwitchItem }) {
+function QuickSwitchIcon({ item, locked }: { item: QuickSwitchItem; locked?: boolean }) {
   const cls = 'size-4 shrink-0 opacity-70';
-  if (item.kind === 'channel') return <Hash className={cls} />;
+  if (item.kind === 'channel') return locked ? <Lock className={cls} aria-hidden="true" /> : <Hash className={cls} aria-hidden="true" />;
   if (item.kind === 'conversation') return <MessageSquare className={cls} />;
   if (item.id === 'act:new-chat' || item.actionId === 'new-chat') return <Sparkles className={cls} />;
   if (item.id === 'act:todo' || item.actionId === 'toggle-todo-panel') return <CheckSquare className={cls} />;
@@ -447,6 +450,11 @@ function QuickSwitchModal({ open, onClose, onTogglePanel, onOpenHelp, onOpenFeed
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  const lockedChannelIds = useMemo(
+    () => new Set(channels.filter(c => c.unit_id).map(c => `ch:${c.id}`)),
+    [channels],
+  );
 
   const allItems = useMemo<QuickSwitchItem[]>(() => [
     ...channels.map(c => ({ id: `ch:${c.id}`, kind: 'channel' as const, label: c.name, to: `/kanal/${c.name}` })),
@@ -532,7 +540,7 @@ function QuickSwitchModal({ open, onClose, onTogglePanel, onOpenHelp, onOpenFeed
                     i === active ? 'bg-brand-soft text-brand' : 'text-ink hover:bg-surface-2',
                   )}
                 >
-                  <QuickSwitchIcon item={item} />
+                  <QuickSwitchIcon item={item} locked={lockedChannelIds.has(item.id)} />
                   <span className="min-w-0 flex-1 truncate">{item.label}</span>
                   <span className="text-xs text-muted">{KIND_BADGE[item.kind]}</span>
                 </button>

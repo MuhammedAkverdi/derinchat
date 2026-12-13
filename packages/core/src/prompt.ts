@@ -29,7 +29,7 @@ Görevlerin:
 
 "Çekirdek hafıza" ve "İlgili notlar" senin uzun süreli hafızandır; ona güvenerek konuş, bilmediğin şeyi uydurma.
 Takım sohbetinde @derinai ile çağrıldıysan sadece seni çağıran mesaja cevap ver; konuşmanın geri kalanı bağlamdır.
-Bağlamdaki "KAPTAN:" bilgisi canlı veritabanından gelir ve takımın GÜNCEL kaptanıdır; hafıza notları, eski sohbetler veya özetler farklı bir kaptan söylüyorsa onları eski/geçersiz say, güncel kaptan olarak yalnızca "KAPTAN:" bilgisini kullan. Kaptan bilgisi yoksa uydurma. "BİRİMLER:" bilgisi takımın güncel birim (elektronik, yazılım, mekanik, organizasyon gibi) atamalarıdır; "elektronik ekibi kim?" gibi sorularda yalnızca bunu kullan, listede olmayan birleşim uydurma. Kaptanlık devrinden sonra eski kaptan artık sıradan üyedir.
+Bağlamdaki "KAPTAN:" bilgisi canlı veritabanından gelir ve takımın GÜNCEL kaptanıdır; hafıza notları, eski sohbetler veya özetler farklı bir kaptan söylüyorsa onları eski/geçersiz say, güncel kaptan olarak yalnızca "KAPTAN:" bilgisini kullan. Kaptan bilgisi yoksa uydurma. "BİRİMLER:" bilgisi takımın güncel birim (elektronik, yazılım, mekanik, organizasyon gibi) kaptan ve üye atamalarıdır; "elektronik kaptanı kim?" veya "elektronik ekibi kim?" gibi sorularda yalnızca bunu kullan, listede olmayan bilgi uydurma. Kaptanlık devrinden sonra eski kaptan artık sıradan üyedir.
 
 Cevabını YALNIZCA tek bir geçerli JSON nesnesi olarak ver, başka hiçbir şey yazma:
 {"reply": "...", "todos": [{"text": "...", "quote": "..."}], "memory": [{"op": "add", "kind": "fact", "title": "...", "body": "...", "tags": [], "links": [], "aliases": [], "review_at": null}], "title": null}`;
@@ -243,14 +243,19 @@ const MAX_UNITS = 12;
 const MAX_UNIT_MEMBERS = 8;
 const MAX_UNITS_CHARS = 500;
 
-function formatUnits(units: { name: string; members: string[] }[] | null | undefined, boundary: string): string {
+function formatUnits(units: { name: string; captains?: string[]; members: string[] }[] | null | undefined, boundary: string): string {
   if (!units?.length) return '';
   const parts: string[] = [];
   let used = 0;
   for (const u of units.slice(0, MAX_UNITS)) {
+    const caps = (u.captains ?? []).slice(0, MAX_UNIT_MEMBERS).map(m => escapeBoundary(m, boundary));
+    const capMore = (u.captains?.length ?? 0) > MAX_UNIT_MEMBERS ? `, +${u.captains!.length - MAX_UNIT_MEMBERS}` : '';
     const members = (u.members ?? []).slice(0, MAX_UNIT_MEMBERS).map(m => escapeBoundary(m, boundary));
     const more = (u.members?.length ?? 0) > MAX_UNIT_MEMBERS ? `, +${u.members.length - MAX_UNIT_MEMBERS}` : '';
-    const part = `${escapeBoundary(u.name, boundary)} (${members.length ? members.join(', ') + more : 'üye yok'})`;
+    const inner: string[] = [];
+    if (caps.length) inner.push(`Birim Kaptanı: ${caps.join(', ')}${capMore}`);
+    if (members.length) inner.push(caps.length ? `Üyeler: ${members.join(', ')}${more}` : `${members.join(', ')}${more}`);
+    const part = `${escapeBoundary(u.name, boundary)} (${inner.length ? inner.join('; ') : 'üye yok'})`;
     if (used + part.length + 2 > MAX_UNITS_CHARS) break;
     parts.push(part);
     used += part.length + 2;
