@@ -41,7 +41,7 @@ let cachedToken: { token: string; expiresAt: number } | null = null;
 let cachedKey: { pem: string; key: CryptoKey } | null = null;
 
 function getExtraAllowedOrigins(): Set<string> {
-  const raw = Deno.env.get('TRANSCRIBE_ALLOWED_ORIGINS');
+  const raw = Deno.env.get('ALLOWED_ORIGINS') || Deno.env.get('TRANSCRIBE_ALLOWED_ORIGINS');
   if (!raw) return new Set();
   return new Set(
     raw

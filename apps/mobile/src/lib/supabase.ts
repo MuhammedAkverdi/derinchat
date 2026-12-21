@@ -1,11 +1,11 @@
 import 'expo-sqlite/localStorage/install';
 import { AppState } from 'react-native';
 import { createClient } from '@supabase/supabase-js';
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '@derinchat/core';
+import { SUPABASE } from './config';
 
 export const supabase = createClient(
-  process.env.EXPO_PUBLIC_SUPABASE_URL || SUPABASE_URL,
-  process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY || SUPABASE_PUBLISHABLE_KEY,
+  SUPABASE.url,
+  SUPABASE.key,
   { auth: { storage: localStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false } },
 );
 

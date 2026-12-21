@@ -7,7 +7,9 @@ const LOCALHOST_ORIGIN_RE = /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/;
 
 function isAllowedOrigin(origin: string): boolean {
   if (origin === PROD_ORIGIN) return true;
-  return LOCALHOST_ORIGIN_RE.test(origin);
+  if (LOCALHOST_ORIGIN_RE.test(origin)) return true;
+  // Kendi alan adın: ALLOWED_ORIGINS (virgülle ayrılmış)
+  return (Deno.env.get('ALLOWED_ORIGINS') ?? '').split(',').some((o) => o.trim() === origin);
 }
 
 function buildCorsHeaders(origin: string | null): Record<string, string> {

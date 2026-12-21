@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import type { Session } from '@supabase/supabase-js';
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '@derinchat/core';
+import { SUPABASE } from '../lib/config';
 import { errText, supabase } from '../lib/supabase';
 import { registerPushToken, unregisterPushToken } from '../lib/notifications';
 import { useOnlineReconnect } from '../components/OfflineBanner';
@@ -326,8 +326,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const token = data.session?.access_token;
       if (!token) return { ok: false, error: 'Aktif oturum bulunamadı.' };
 
-      const baseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || SUPABASE_URL;
-      const anonKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY || SUPABASE_PUBLISHABLE_KEY;
+      const baseUrl = SUPABASE.url;
+      const anonKey = SUPABASE.key;
       const res = await fetch(`${baseUrl}/functions/v1/delete-account`, {
         method: 'POST',
         headers: {

@@ -5,8 +5,6 @@ import { useFocusEffect } from 'expo-router';
 import {
   MAX_RECORDING_MS,
   MIN_RECORDING_MS,
-  SUPABASE_PUBLISHABLE_KEY,
-  SUPABASE_URL,
   type TranscribeContext,
 } from '@derinchat/core';
 import {
@@ -16,6 +14,7 @@ import {
   useAudioRecorder,
 } from 'expo-audio';
 import { File, UploadType, type UploadTask } from 'expo-file-system';
+import { SUPABASE } from './config';
 import { errText, supabase } from './supabase';
 
 export type MobileVoiceState = 'idle' | 'recording' | 'transcribing';
@@ -88,8 +87,8 @@ export function useMobileVoiceRecorder(opts: {
           return;
         }
 
-        const baseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || SUPABASE_URL;
-        const apiKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY || SUPABASE_PUBLISHABLE_KEY;
+        const baseUrl = SUPABASE.url;
+        const apiKey = SUPABASE.key;
 
         controller = new AbortController();
         abortRef.current = controller;

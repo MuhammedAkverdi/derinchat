@@ -10,10 +10,13 @@ Takımın sohbeti ve DerinAI ile otomatik todo listesi.
   Her sayfada istenirse sağ panel olarak açılır (varsayılan kapalı, tercih hatırlanır).
   Todo'yu kimin eklediğini yalnızca **kaptan** ve ekleyen kişi görür; herkes yalnızca **kendi** todo'sunu işaretler ve siler
   (kendisine atanan todo'yu da işaretleyebilir).
-- **AI hesapları**: Kaptan, ChatGPT hesabını (Codex), OpenRouter'ı (tek tıkla bağlan), Claude/OpenAI/Gemini API
-  anahtarını ya da yerel Ollama'yı bağlar ve birini **ana AI** yapar. Ana AI çalışmazsa yedekler sırayla denenir.
+- **DerinAI bulutta**: Google Cloud Vertex AI (Gemini) ile 7/24 cevap verir. Kaptan, **Ayarlar → Bağlayıcılar** bölümünden açar.
 - **Kendi hafızası**: Hafıza modelde değil veritabanında durur; AI değiştirilince hiçbir şey kaybolmaz.
   Ayrıntılar: [docs/HAFIZA.md](docs/HAFIZA.md). Yol haritası: [docs/YOL_HARITASI.md](docs/YOL_HARITASI.md).
+
+## Kurulum
+
+Depoyu yeni indirdiysen: **[KURULUM.md](KURULUM.md)**. Kendi Supabase projeni bağlamadan uygulama açılmaz.
 
 ## Yapı
 
@@ -29,16 +32,18 @@ prototype-v1/     İlk deneme (Node + SQLite), yalnızca arşiv
 
 ## Çalıştırma
 
-Node.js 22 veya üstü gerekir.
+Node.js 24 önerilir (en az 22.18). Kökte `.env` dosyası dolu olmalı (`.env.example`).
 
-```powershell
+```
 npm install
 npm run dev
 ```
 
-Web uygulaması `http://localhost:5173` adresinde açılır. Supabase projesi hazırdır (`packages/core/src/env.ts`).
+Web uygulaması `http://localhost:5173` adresinde açılır.
 
-### AI köprüsü
+### AI köprüsü (eski yol)
+
+DerinAI artık bulutta çalışır. Köprü kodda duruyor ama ekranı şu an arayüzde kapalı; aşağıdaki adımlar o ekran açıkken geçerlidir.
 
 1. Web'de kaptan hesabıyla **Ayarlar → AI köprüsü → Köprü ekle** ile bir jeton al.
 2. Bu klasörde:

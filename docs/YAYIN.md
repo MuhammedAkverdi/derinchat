@@ -2,18 +2,12 @@
 
 ## 1. Vercel Proje Ayarları
 
-Vercel'de depoyu bağladıktan sonra aşağıdaki ayarları yapın:
-
-- **Root Directory:** `apps/web`
-- **Framework Preset:** `Vite`
-- **Build Command:** `npm run build`
-- **Output Directory:** `dist`
-
-SPA yönlendirmesi ve `/assets/*` önbellek başlıkları `apps/web/vercel.json` dosyasında tanımlıdır.
+Yayın depo kökünden yapılır: `npx vercel deploy --prod`. Kurulum, derleme ve çıktı ayarları, SPA yönlendirmesi ve
+önbellek başlıkları kökteki `vercel.json` dosyasındadır; panelde **Root Directory** boş kalmalıdır.
 
 ## 2. Ortam Değişkenleri
 
-İsteğe bağlı olarak Vercel → **Project Settings → Environment Variables** altından tanımlanabilir (boş bırakılırsa `@derinchat/core` varsayılanları kullanılır):
+Vercel → **Project Settings → Environment Variables** altında **zorunludur**; eksikse derleme hata verip durur:
 
 - `VITE_SUPABASE_URL` — Supabase proje URL'si
 - `VITE_SUPABASE_KEY` — Supabase yayınlanabilir (anon/publishable) anahtar

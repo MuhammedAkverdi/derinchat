@@ -1,3 +1,4 @@
+import { WEB_URL } from '../lib/config';
 import { useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { KeyboardSpacer } from '../components/KeyboardSpacer';
@@ -10,8 +11,6 @@ import { useColors } from '../lib/theme';
 import { Avatar, Button, Card, Input } from '../components/ui';
 
 type Mode = 'login' | 'register' | 'forgot' | 'sent';
-
-const WEB_URL = 'https://derinchat.vercel.app';
 
 export default function Giris() {
   const c = useColors();

@@ -1,0 +1,16 @@
+# Supabase CLI ayarı. Canlı projenin panel ayarlarını değiştirmez; `supabase config push` ÇALIŞTIRMA.
+project_id = "derinchat"
+
+# Fonksiyonlar kimliği kendileri doğrular:
+# ai-worker ve push gizli başlıkla, transcribe ve delete-account kullanıcının oturum jetonuyla.
+[functions.ai-worker]
+verify_jwt = false
+
+[functions.push]
+verify_jwt = false
+
+[functions.transcribe]
+verify_jwt = false
+
+[functions.delete-account]
+verify_jwt = false

@@ -1,9 +1,9 @@
 import { createClient } from '@supabase/supabase-js';
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '@derinchat/core';
+import { SUPABASE } from './config';
 
 export const supabase = createClient(
-  import.meta.env.VITE_SUPABASE_URL || SUPABASE_URL,
-  import.meta.env.VITE_SUPABASE_KEY || SUPABASE_PUBLISHABLE_KEY,
+  SUPABASE.url,
+  SUPABASE.key,
   { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } },
 );
 

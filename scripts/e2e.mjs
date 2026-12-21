@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '../packages/core/src/env.ts';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './env.mjs';
 
 const users = JSON.parse(fs.readFileSync(new URL('./test-users.local', import.meta.url), 'utf8'));
 const tokenFile = new URL('./bridge-token.local', import.meta.url);

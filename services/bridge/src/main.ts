@@ -6,9 +6,10 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
 import {
-  SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUMMARY_PROMPT, buildPrompt, buildFlatPrompt, parseResult,
+  supabaseConfig, SUMMARY_PROMPT, buildPrompt, buildFlatPrompt, parseResult,
   generateBridgeKeys, decryptSecret, type ClaimedJob,
 } from '@derinchat/core';
 import { runProvider, codexStatus, opencodeStatus, ollamaStatus, type ResolvedAccount } from './providers.ts';
@@ -16,6 +17,8 @@ import { writeVault } from './vault.ts';
 import { chain, type Account } from './chain.ts';
 
 const VERSION = '0.2.0';
+const ENV_FILE = fileURLToPath(new URL('../../../.env', import.meta.url));
+if (fs.existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
 const HOME = process.env.DERINCHAT_BRIDGE_HOME || path.join(os.homedir(), '.derinchat-bridge');
 const CONFIG = path.join(HOME, 'config.json');
 const log = (...a: unknown[]) => console.log(new Date().toLocaleTimeString('tr-TR'), ...a);
@@ -28,8 +31,16 @@ async function loadConfig(): Promise<Config> {
   const i = process.argv.indexOf('--token');
   if (i !== -1 && process.argv[i + 1]) cfg.token = process.argv[i + 1].trim();
   if (process.env.DERINCHAT_BRIDGE_TOKEN) cfg.token = process.env.DERINCHAT_BRIDGE_TOKEN;
-  cfg.url = process.env.DERINCHAT_URL || cfg.url || SUPABASE_URL;
-  cfg.key = process.env.DERINCHAT_KEY || cfg.key || SUPABASE_PUBLISHABLE_KEY;
+  // Önce köprüye özel değişken, sonra kök .env, en son önceki çalıştırmada kaydedilen değer
+  try {
+    Object.assign(cfg, supabaseConfig(
+      process.env.DERINCHAT_URL || process.env.VITE_SUPABASE_URL || cfg.url,
+      process.env.DERINCHAT_KEY || process.env.VITE_SUPABASE_KEY || cfg.key,
+      '.env → VITE_SUPABASE_URL, VITE_SUPABASE_KEY'));
+  } catch (e: any) {
+    console.error(e.message);
+    process.exit(1);
+  }
   if (!cfg.privateJwk || !cfg.publicJwk) Object.assign(cfg, await generateBridgeKeys());
   if (!cfg.token) {
     console.error('Köprü jetonu yok. Web\'de Ayarlar → AI köprüsü → "Köprü ekle" ile jeton al, sonra:\n  npm run bridge -- --token dcb_...');

@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '../packages/core/src/env.ts';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './env.mjs';
 
 const file = new URL('./test-users.local', import.meta.url);
 let users = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;

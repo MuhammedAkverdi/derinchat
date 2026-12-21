@@ -1,4 +1,5 @@
 // Ayarlar (mobil): profil, görünüm, takım yönetimi, AI durumu, destek ve hesap işlemleri.
+import { WEB_URL } from '../../lib/config';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Linking, Modal, Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
@@ -14,7 +15,6 @@ import { enableNotificationsOrOpenSettings, getPushPermissionState, registerPush
 import { checkAndFetchOtaUpdate, getAppVersionLabel, reloadForOtaUpdate } from '../../lib/updates';
 import { AVATAR_COLORS, Avatar, Badge, Button, Card, Input } from '../../components/ui';
 
-const WEB_URL = 'https://derinchat.vercel.app';
 const THEME_OPTIONS: { key: ThemePref; label: string }[] = [
   { key: 'system', label: 'Sistem' },
   { key: 'light', label: 'Açık' },
