@@ -1,0 +1,2 @@
+# npm bu dosyanın satır sonlarını LF yapar (package.json "bin"); git de öyle tutsun
+services/bridge/src/main.ts text eol=lf
