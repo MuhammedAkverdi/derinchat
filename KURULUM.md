@@ -118,11 +118,12 @@ Depo kökünde:
 ```
 npx vercel login
 npx vercel link
-npx vercel env add VITE_SUPABASE_URL production
-npx vercel env add VITE_SUPABASE_KEY production
+npx vercel env add VITE_SUPABASE_URL production --type config
+npx vercel env add VITE_SUPABASE_KEY production --type config
 npx vercel deploy --prod
 ```
 
+Vercel anahtar için "herkese açık olur" diye uyarır; yayımlanabilir anahtarda bu normaldir.
 Derleme ayarları kökteki `vercel.json` içindedir. Sonra Supabase'de:
 
 - **Authentication → URL Configuration:** Site URL'yi yeni adresin yap, Redirect URLs'e `https://<adresin>/**` ekle.
