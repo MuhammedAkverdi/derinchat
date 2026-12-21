@@ -20,8 +20,6 @@ cd derinchat
 npm install
 ```
 
-Depo özeldir; `git clone` "not found" derse depo sahibinden GitHub erişimi iste.
-
 ## 2. Supabase projeni aç
 
 1. [supabase.com](https://supabase.com/dashboard) üzerinde yeni bir proje oluştur. Veritabanı şifresini sakla.
